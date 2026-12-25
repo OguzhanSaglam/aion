@@ -66,6 +66,9 @@ export const formatValue = (v: number, unit: string): string => {
     case 'celsius': return `${Math.round(v)} °C`;
     case 'watts': return `${Math.round(v)} W`;
     case 'bytes': return v >= 2 ** 30 ? `${(v / 2 ** 30).toFixed(1)} GiB` : `${(v / 2 ** 20).toFixed(0)} MiB`;
+    case 'bytes_per_second': return `${(v / 1e6).toFixed(1)} MB/s`;
+    case 'per_second': return `${Math.round(v * 10) / 10} per second`;
+    case 'cores': return `${v.toFixed(2)} cores`;
     default: return `${Math.round(v * 100) / 100}`;
   }
 };

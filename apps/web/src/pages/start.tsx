@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { CopyButton, PageHead, Secret, Status } from '../components/ui.tsx';
+import { CopyButton, PageHead, Secret, Status, Tabs } from '../components/ui.tsx';
 import { useApi, useKeep, useScope, useSend } from '../lib/scope.tsx';
 import type { Channel, Connection, IngestToken, RunPage } from '../lib/types.ts';
-import { CircleCheck, LoaderCircle } from 'lucide-react';
 
 const python = (url: string, token: string) => `# pip install ${url}/sdk/aion_agent_sdk-0.1.0.tar.gz
 import aion
@@ -57,15 +56,15 @@ export function Start() {
   const first = runs.data?.items[0];
   const code = { python, typescript: ts, otel }[lang](location.origin, secret ?? 'YOUR_TOKEN');
   return (
-    <div className="page" style={{ maxWidth: 980 }}><PageHead title={`Set up ${ctx.tenant.name}`}><p>The first two steps show you agent runs. The third adds the machines and metrics underneath them.</p></PageHead>
+    <div className="page" style={{ maxWidth: 940 }}><PageHead title={`Set up ${ctx.tenant.name}`}><p>The first two steps show you agent runs. The third adds the machines and metrics underneath them.</p></PageHead>
       <ol className="steps">
         <li className={hasToken ? 'done' : ''}><div className="stack"><h2>Create an ingest token</h2><p className="muted">Your agents use it to send telemetry. It ties what they send to one project and environment.</p>
           {secret ? <><Secret value={secret} /><p className="small muted">Store it now. It is not shown again.</p></> : hasToken ? <p>You have an active token. <Link to={keep('/settings/projects')}>Manage tokens</Link></p> : null}
           {!secret && admin && <div className="row wrap"><select className="select compact" aria-label="Project and environment" value={env} onChange={(e) => setEnv(e.target.value)}>{ctx.environments.map((e) => <option key={e.id} value={e.id}>{ctx.projects.find((p) => p.id === e.project_id)?.name}, {e.name}</option>)}</select><button type="button" className={`btn ${hasToken ? '' : 'primary'}`} disabled={create.isPending || !env} onClick={() => create.mutate({ name: 'First token', environment_id: env, project_id: ctx.environments.find((e) => e.id === env)!.project_id })}>Create token</button></div>}</div></li>
         <li className={first ? 'done' : ''}><div className="stack" style={{ minWidth: 0 }}><h2>Send a first run</h2><p className="muted">Prompts, responses and tool payloads are removed on arrival. Only timing, tokens, names and errors are kept.</p>
-          <div className="row between wrap"><div className="seg">{([['python', 'Python'], ['typescript', 'TypeScript'], ['otel', 'OpenTelemetry']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</div><CopyButton text={code} label="Copy code" /></div>
+          <div className="row between wrap"><Tabs label="Language" value={lang} options={[['python', 'Python'], ['typescript', 'TypeScript'], ['otel', 'OpenTelemetry']]} onPick={setLang} /><CopyButton text={code} label="Copy code" /></div>
           <pre className="code">{code}</pre>
-          <div aria-live="polite">{first ? <Status tone="ok" icon={CircleCheck}>Received a run of {first.agent_name}. <Link to={keep(`/runs/${encodeURIComponent(first.run.id)}`)}>Open it</Link></Status> : <Status tone="info" icon={LoaderCircle}>Waiting for the first run</Status>}</div></div></li>
+          <div aria-live="polite">{first ? <Status tone="ok">Received a run of {first.agent_name}. <Link to={keep(`/runs/${encodeURIComponent(first.run.id)}`)}>Open it</Link></Status> : <Status tone="info">Waiting for the first run</Status>}</div></div></li>
         <li className={conns.data?.items.length ? 'done' : ''}><div className="stack"><h2>Connect your infrastructure</h2><p className="muted">Kubernetes shows which pod and node each run used. Prometheus adds CPU, memory, GPU and model server metrics. AION only reads.</p>{admin && <div><Link className="btn" to={keep('/settings/connections')}>Add a connection</Link></div>}</div></li>
         <li className={channels.data?.length ? 'done' : ''}><div className="stack"><h2>Choose who hears about incidents</h2><p className="muted">Send new incidents to Slack or to your on-call tool, and invite the people who will handle them.</p>{can('settings:write') && <div className="row wrap"><Link className="btn" to={keep('/settings/notifications')}>Add a channel</Link><Link className="btn" to={keep('/settings/members')}>Invite people</Link></div>}</div></li>
       </ol></div>

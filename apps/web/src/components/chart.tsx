@@ -66,26 +66,26 @@ export function Plot({ lines, unit, from, to, height = 150, label, max, band, th
   return (
     <div className="chart" ref={ref}>
       <svg height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}>
-        <defs><pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0H6" stroke="var(--border)" strokeWidth="1.5" /></pattern></defs>
-        {[0, 0.5, 1].map((f) => <g key={f}><line className="grid" x1={pad.l} x2={pad.l + w} y1={y(top * f)} y2={y(top * f)} /><text x={pad.l - 7} y={y(top * f) + 4} textAnchor="end">{metric(top * f, unit).replace(/ (cores|MB\/s|kB\/s)$/, '')}</text></g>)}
+        <defs><pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0H6" stroke="var(--rule)" strokeWidth="1.5" /></pattern></defs>
+        {[0, 0.5, 1].map((f) => <g key={f}><line className={f === 0 ? 'base' : 'grid'} x1={pad.l} x2={pad.l + w} y1={y(top * f)} y2={y(top * f)} /><text x={pad.l - 7} y={y(top * f) + 4} textAnchor="end">{metric(top * f, unit).replace(/ (cores|MB\/s|kB\/s)$/, '')}</text></g>)}
         {ticks.map((t, i) => <text key={t} x={x(t)} y={height - 4} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{long ? dateTime(t).replace(/,.*/, '') : clock(t)}</text>)}
         {band && <g><rect x={x(Math.max(from, band.from))} width={Math.max(2, x(Math.min(to, band.to)) - x(Math.max(from, band.from)))} y={pad.t} height={h} fill="var(--accent)" opacity=".13" /><title>{band.label}</title></g>}
         {gaps.map(([a, b]) => <rect key={a} x={x(a)} width={Math.max(3, x(b) - x(a))} y={pad.t} height={h} fill={`url(#${hatch})`}><title>No samples</title></rect>)}
-        {bars ? lines.map((l, i) => l.points.map((p) => p.v ? <path key={`${l.name}${p.t}`} fill={l.color ?? SERIES_COLORS[i]} d={roundTop(x(p.t), y(p.v), Math.max(2, Math.min(barW, pad.l + w - x(p.t))), pad.t + h - y(p.v))} /> : null))
+        {bars ? lines.map((l, i) => l.points.map((p) => p.v ? <path key={`${l.name}${p.t}`} fill={l.color ?? SERIES_COLORS[i]} d={roundTop(Math.max(pad.l + 1, x(p.t)), y(p.v), Math.max(2, Math.min(barW, pad.l + w - x(p.t), barW - (pad.l + 1 - x(p.t)))), pad.t + h - y(p.v))} /> : null))
           : paths.map((p, i) => <g key={lines[i]!.name}><path d={p.d} fill="none" stroke={lines[i]!.color ?? SERIES_COLORS[i % 3]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />{p.alone.map((q) => <circle key={q.t} cx={x(q.t)} cy={y(q.v!)} r="2.5" fill={lines[i]!.color ?? SERIES_COLORS[i % 3]} />)}</g>)}
         {threshold && threshold.value <= top && <g><line className="ref" x1={pad.l} x2={pad.l + w} y1={y(threshold.value)} y2={y(threshold.value)} /><text x={pad.l + 5} y={y(threshold.value) + 13}>{threshold.label}</text></g>}
-        {nearest !== null && times.length > 0 && <g><line className="cross" x1={x(nearest)} x2={x(nearest)} y1={pad.t} y2={pad.t + h} />{!bars && lines.map((l, i) => { const v = l.points.find((p) => p.t === nearest)?.v; return v === null || v === undefined ? null : <circle key={l.name} cx={x(nearest)} cy={y(v)} r="4" fill={l.color ?? SERIES_COLORS[i % 3]} stroke="var(--surface-1)" strokeWidth="2" />; })}</g>}
+        {nearest !== null && times.length > 0 && <g><line className="cross" x1={x(nearest)} x2={x(nearest)} y1={pad.t} y2={pad.t + h} />{!bars && lines.map((l, i) => { const v = l.points.find((p) => p.t === nearest)?.v; return v === null || v === undefined ? null : <circle key={l.name} cx={x(nearest)} cy={y(v)} r="4" fill={l.color ?? SERIES_COLORS[i % 3]} stroke="var(--paper)" strokeWidth="2" />; })}</g>}
       </svg>
       {nearest !== null && times.length > 0 && (
         <div className="tip" style={{ top: 4, ...(x(nearest) > width / 2 ? { right: width - x(nearest) + 12 } : { left: x(nearest) + 12 }) }}>
-          <div className="muted">{long ? dateTime(nearest) : clockSec(nearest)}</div>
-          {lines.map((l, i) => <div key={l.name}><span className="k" style={{ background: l.color ?? SERIES_COLORS[i % 3] }} /><b>{metric(l.points.find((p) => p.t === nearest)?.v ?? null, unit)}</b> <span className="muted">{l.name}</span></div>)}
+          <div className="when">{long ? dateTime(nearest) : clockSec(nearest)}</div>
+          {lines.map((l, i) => <div key={l.name}><span className="k" style={{ background: l.color ?? SERIES_COLORS[i % 3] }} /><b>{metric(l.points.find((p) => p.t === nearest)?.v ?? null, unit)}</b> {l.name}</div>)}
         </div>
       )}
     </div>
   );
 }
-const roundTop = (cx: number, y: number, w: number, h: number) => { const r = Math.min(4, w / 2, h); const x = cx; return `M${x} ${y + h}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z`; };
+const roundTop = (cx: number, y: number, w: number, h: number) => { const r = Math.min(1.5, w / 2, h); const x = cx; return `M${x} ${y + h}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z`; };
 
 export const last = (points: MetricPoint[]) => points.findLast((p) => p.v !== null)?.v ?? null;
 
@@ -94,9 +94,9 @@ export function MetricChart({ s, from, to, band, height, title }: { s: MetricSer
   const known = s.points.some((p) => p.v !== null);
   return (
     <figure style={{ minWidth: 0 }}>
-      <figcaption className="chart-head"><span className="small">{title ?? s.title}</span><span className="now">{known ? metric(last(s.points), s.unit) : ''}</span></figcaption>
-      {known ? <Plot lines={[{ name: s.title, points: s.points }]} unit={s.unit} from={from} to={to} label={`${title ?? s.title} over time`} max={s.unit === 'percent' ? 100 : undefined} band={band} {...(height ? { height } : {})} />
-        : <div className="hatch" style={{ borderRadius: 6, minHeight: height ?? 110, display: 'grid', placeItems: 'center', padding: 12 }}><span className="small muted" style={{ background: 'var(--surface-1)', padding: '4px 10px', borderRadius: 4 }}>{s.error ?? 'No samples in this window.'}</span></div>}
+      <figcaption className="chart-head"><span>{title ?? s.title}</span><span className="now">{known ? metric(last(s.points), s.unit) : ''}</span></figcaption>
+      {known ? <Plot lines={[{ name: s.title, points: s.points, color: 'var(--accent)' }]} unit={s.unit} from={from} to={to} label={`${title ?? s.title} over time`} max={s.unit === 'percent' ? 100 : undefined} band={band} {...(height ? { height } : {})} />
+        : <div className="hatch nodata" style={{ minHeight: height ?? 110 }}><span className="small muted">{s.error ?? 'No samples in this window.'}</span></div>}
       <details className="query source"><summary>{s.measurement === 'unavailable' ? 'Unavailable from' : s.measurement === 'derived' ? 'Calculated from' : s.measurement === 'estimated' ? 'Estimated from' : 'Measured by'} {s.source}{s.last_sample_at ? `, ${ago(s.last_sample_at)}` : ''}</summary>
         <div className="stack tight" style={{ marginTop: 8 }}><span className="row wrap" style={{ gap: 6 }}><MeasureTag measurement={s.measurement} simulated={s.simulated} /><span>One sample every {s.step_seconds} s</span></span>{s.query && <code className="mono">{s.query}</code>}</div></details>
     </figure>
@@ -105,7 +105,7 @@ export function MetricChart({ s, from, to, band, height, title }: { s: MetricSer
 
 export function Spark({ points, height = 30, tone = 'var(--accent)', max }: { points: MetricPoint[]; height?: number; tone?: string; max?: number }) {
   const known = points.filter((p) => p.v !== null);
-  if (known.length < 2) return <div className="hatch" style={{ height, borderRadius: 3 }} title="No samples" />;
+  if (known.length < 2) return <div className="hatch" style={{ height }} title="No samples" />;
   const [t0, t1] = [points[0]!.t, points.at(-1)!.t];
   const top = max ?? Math.max(...known.map((p) => p.v!), 1);
   let pen = false;
@@ -119,7 +119,7 @@ export function PhaseBar({ b }: { b: LatencyBreakdown }) {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="phase" role="img" aria-label={b.phases.map((p) => `${PHASE[p.phase]} ${duration(p.ms)}`).join(', ')}>{b.phases.map((p) => <div key={p.phase} className={p.phase === 'unknown' ? 'hatch' : ''} style={{ flex: p.ms, ...(p.phase === 'unknown' ? {} : { background: `var(--phase-${p.phase})` }) }} title={`${PHASE[p.phase]}: ${duration(p.ms)}`} />)}</div>
-      <ul className="legend" style={{ gap: '8px 22px' }}>{b.phases.map((p) => <li key={p.phase} className="row" style={{ gap: 7 }}><span className={`swatch ${p.phase === 'unknown' ? 'hatch' : ''}`} style={p.phase === 'unknown' ? {} : { background: `var(--phase-${p.phase})` }} />{PHASE[p.phase]} <b className="num" style={{ color: 'var(--text)', fontWeight: 550 }}>{duration(p.ms)}</b><span className="faint num">{Math.round((p.ms / b.total_ms!) * 100)}%</span></li>)}</ul>
+      <ul className="legend" style={{ gap: '8px 22px' }}>{b.phases.map((p) => <li key={p.phase} className="row" style={{ gap: 7 }}><span className={`swatch ${p.phase === 'unknown' ? 'hatch' : ''}`} style={p.phase === 'unknown' ? {} : { background: `var(--phase-${p.phase})` }} />{PHASE[p.phase]} <b className="num" style={{ color: 'var(--ink)', fontWeight: 620 }}>{duration(p.ms)}</b><span className="faint num">{Math.round((p.ms / b.total_ms!) * 100)}%</span></li>)}</ul>
       {b.notes.length > 0 && <p className="tiny faint">{b.notes.join(' ')}</p>}
     </div>
   );

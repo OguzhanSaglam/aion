@@ -5,7 +5,7 @@ import { Empty, Notice } from './components/ui.tsx';
 import { ApiError, request } from './lib/api.ts';
 import { ScopeProvider, useKeep, useScope } from './lib/scope.tsx';
 import type { AuthState, Me } from './lib/types.ts';
-import { AcceptInvite, NoAccess, Setup, SignIn } from './pages/gate.tsx';
+import { AcceptInvite, NoAccess, ResetPassword, Setup, SignIn } from './pages/gate.tsx';
 import { Audit, Integrations, Policies } from './pages/governance.tsx';
 import { IncidentPage, Incidents, InvestigationPage, Investigations } from './pages/incidents.tsx';
 import { EntityPage, Gpus, Infrastructure, Models, TopologyPage } from './pages/infrastructure.tsx';
@@ -41,6 +41,7 @@ function Root() {
   if (!auth.data || (user && !me.data)) return null;
   if (auth.data.needs_setup) return <Setup state={auth.data} />;
   if (at.pathname === '/invite') return <AcceptInvite state={auth.data} />;
+  if (at.pathname === '/reset' && auth.data.mode === 'local') return <ResetPassword />;
   if (!user) return <SignIn mode={auth.data.mode} />;
   if (!me.data!.tenants.length) return <NoAccess subject={user} />;
   return <ScopeProvider me={me.data!} fallback={({ error }) => (error ? <div className="page"><Notice tone="crit">{error.message}</Notice></div> : null)}><Shell><Pages /></Shell></ScopeProvider>;

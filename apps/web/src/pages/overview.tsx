@@ -1,13 +1,11 @@
-import { ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { last, Plot, Spark } from '../components/chart.tsx';
+import { last, Plot } from '../components/chart.tsx';
 import { Strata } from '../components/strata.tsx';
-import { IncidentStateMark, KindIcon, Load, Notice, Panel, SeverityMark, Status, Time } from '../components/ui.tsx';
+import { Figure, IncidentStateMark, Load, Notice, PageHead, Section, SeverityMark, Status, Time } from '../components/ui.tsx';
 import { duration, num, plural, when } from '../lib/format.ts';
 import { useApi, useKeep, useScope } from '../lib/scope.tsx';
 import type { Overview as Data, Topology } from '../lib/types.ts';
-import { CircleCheck, CircleSlash, Clock } from 'lucide-react';
 
 export function Overview() {
   const q = useApi<Data>('/overview', { timed: true });
@@ -42,52 +40,40 @@ function Body({ d, topo, onOpen }: { d: Data; topo: ReturnType<typeof useApi<Top
   // One line for the busiest device at each moment: "is anything saturated" matters here, not which one.
   const times = d.gpus[0]?.series.points.map((p) => p.t) ?? [];
   const peak = times.map((t, i) => { const v = d.gpus.map((g) => g.series.points[i]?.v ?? null).filter((x): x is number => x !== null); return { t, v: v.length ? Math.max(...v) : null }; });
-  const top = (s: Data['queue_depth']['servers'][number]) => Math.max(-1, ...s.series.points.map((p) => p.v ?? -1));
-  const queue = [...d.queue_depth.servers].sort((a, b) => top(b) - top(a)).find((s) => top(s) >= 0);
   return (
     <div className="page">
-      <div className="page-head"><div className="grow"><h1>{h.title}</h1><p>{h.body}</p></div>{lead && <Link className="btn primary" to={keep(`/incidents/${lead.id}`)}>Open incident</Link>}</div>
+      <PageHead title={h.title} actions={lead && <Link className="btn primary" to={keep(`/incidents/${lead.id}`)}>Open incident</Link>}><p>{h.body}</p></PageHead>
       {bad.length > 0 && <Notice tone="warn">{bad.map((a) => a.id).join(', ')} {bad.length === 1 ? 'is' : 'are'} not collecting. Infrastructure state may be out of date. <Link to={keep('/integrations')}>View integrations</Link></Notice>}
       <div className="figures">
         <Figure to={keep('/runs?status=active')} label="Active runs" value={num(d.runs.active)} note={`${num(d.runs.total)} in range`} />
-        <Figure to={keep('/runs?status=failed')} label="Failed runs" value={num(d.runs.failed)} note={d.runs.total ? `${((100 * d.runs.failed) / d.runs.total).toFixed(1)}% of runs` : 'No runs'} />
+        <Figure to={keep('/runs?status=failed')} label="Failed runs" value={num(d.runs.failed)} bad={d.runs.failed > 0} note={d.runs.total ? `${((100 * d.runs.failed) / d.runs.total).toFixed(1)}% of runs` : 'No runs'} />
         <Figure to={keep('/runs')} label="Run time, 95th percentile" value={d.runs.p95_ms === null ? null : duration(d.runs.p95_ms)} note="Finished runs" />
-        <Figure to={keep('/models')} label="Requests waiting" value={d.queue_depth.total === null ? null : num(d.queue_depth.total)} note={queue ? <Spark points={queue.series.points} height={18} /> : 'No model server connected'} />
+        <Figure to={keep('/models')} label="Requests waiting" value={d.queue_depth.total === null ? null : num(d.queue_depth.total)} note={d.queue_depth.total === null ? 'No model server connected' : 'In model server queues'} />
         <Figure to={keep('/infrastructure')} label="Healthy resources" value={total ? `${ok} of ${total}` : null} note={total ? (ok === total ? 'As reported by your sources' : `${total - ok} need attention`) : 'No infrastructure connected'} />
       </div>
-      <section className="stack">
-        <div className="row between wrap"><h2>What is running, and on what</h2><Link className="small" to={keep('/topology')}>Open topology</Link></div>
+      <Section title="What is running, and on what" aside={<Link to={keep('/topology')}>Open topology</Link>}>
         <Load q={topo} height={420}>{(t) => (t.nodes.length ? <Strata data={t} util={util} onSelect={(n) => onOpen(n.id)} /> : <p className="muted">Nothing was observed in this time range.</p>)}</Load>
-      </section>
+      </Section>
       <div className="cols">
-        <div className="c7 stack" style={{ gap: 22 }}>
-          <Panel title="Runs started">
-            <Plot bars unit="count" from={from} to={to} height={176} label="Runs started over time" lines={[{ name: `started per ${d.throughput.bucket_seconds / 60} min`, points: d.throughput.points.map((p) => ({ t: p.t, v: p.started })) }]} />
-          </Panel>
-          <Panel title="Busiest GPU">
-            {peak.some((p) => p.v !== null) ? <Plot unit="percent" max={100} from={from} to={to} height={176} label="Highest GPU utilization over time" lines={[{ name: 'highest utilization', points: peak }]} threshold={{ value: 95, label: 'Saturated, 95%' }} /> : <p className="muted">No GPU metrics. Connect a Prometheus server that scrapes the DCGM exporter.</p>}
-          </Panel>
-        </div>
-        <div className="c5 stack" style={{ gap: 22 }}>
-          <Panel title="Incidents" aside={<Link className="small" to={keep('/incidents')}>All incidents</Link>}>
-            {d.incidents.length ? <ul className="stack">{d.incidents.slice(0, 4).map((i) => <li key={i.id}><Link to={keep(`/incidents/${i.id}`)} className="row top" style={{ color: 'inherit' }}><div className="grow"><div style={{ fontWeight: 550 }}>{i.title}</div><div className="row wrap" style={{ gap: 12, marginTop: 2 }}><SeverityMark severity={i.severity} /><IncidentStateMark state={i.state} /><span className="small faint">{when(i.started_at)}</span></div></div><ArrowUpRight size={15} aria-hidden style={{ color: 'var(--faint)', marginTop: 3 }} /></Link></li>)}</ul> : <p className="muted">None in progress.</p>}
-          </Panel>
-          <Panel title="Recent changes">
-            {d.changes.length ? <ul className="stack">{d.changes.slice(0, 6).map((c) => <li key={c.key} className="row top"><span style={{ color: 'var(--muted)', paddingTop: 2 }}><KindIconSmall kind={c.entity_kind} /></span><Link className="grow wrap-any" style={{ color: 'inherit' }} to={keep(`/infrastructure/${c.entity_id}`)}>{c.message}</Link><span className="small faint nowrap">{when(c.at)}</span></li>)}</ul> : <p className="muted">No rollouts, restarts or node changes in this time range.</p>}
-          </Panel>
-          <Panel title="Sources" aside={<Link className="small" to={keep('/integrations')}>Integrations</Link>}>
-            <ul className="stack tight">
-              <li className="row between"><span>Agent telemetry</span>{d.ingestion.signals.length ? <span className="small muted">last <Time at={d.ingestion.signals.map((s) => s.last_at).sort().at(-1)} /></span> : <span className="small faint">Nothing in the last hour</span>}</li>
-              {d.adapters.map((a) => <li key={a.id} className="row between"><span className="truncate">{a.id}</span>{!a.enabled ? <Status tone="none" icon={CircleSlash}>Paused</Status> : a.last_error ? <Status tone="crit" icon={CircleSlash} title={a.last_error}>Failing</Status> : a.last_success_at ? <Status tone="ok" icon={CircleCheck}><Time at={a.last_success_at} /></Status> : <Status tone="none" icon={Clock}>Waiting</Status>}</li>)}
-            </ul>
-          </Panel>
-        </div>
+        <Section className="c6" title={`Runs started, per ${d.throughput.bucket_seconds / 60} minutes`}>
+          <Plot bars unit="count" from={from} to={to} height={190} label="Runs started over time" lines={[{ name: 'started', color: 'var(--accent)', points: d.throughput.points.map((p) => ({ t: p.t, v: p.started })) }]} />
+        </Section>
+        <Section className="c6" title="Busiest GPU">
+          {peak.some((p) => p.v !== null) ? <Plot unit="percent" max={100} from={from} to={to} height={190} label="Highest GPU utilization over time" lines={[{ name: 'highest utilization', color: 'var(--accent)', points: peak }]} threshold={{ value: 95, label: 'Saturated, 95%' }} /> : <p className="muted">No GPU metrics. Connect a Prometheus server that scrapes the DCGM exporter.</p>}
+        </Section>
+        <Section className="c4" title="Incidents" aside={<Link to={keep('/incidents')}>All incidents</Link>}>
+          {d.incidents.length ? <ul className="lines">{d.incidents.slice(0, 4).map((i) => <li key={i.id}><Link className="ent" to={keep(`/incidents/${i.id}`)}>{i.title}</Link><div className="links" style={{ marginTop: 3 }}><SeverityMark severity={i.severity} /><IncidentStateMark state={i.state} /><span className="faint">{when(i.started_at)}</span></div></li>)}</ul> : <p className="muted">None in progress.</p>}
+        </Section>
+        <Section className="c4" title="Recent changes">
+          {d.changes.length ? <ul className="lines">{d.changes.slice(0, 5).map((c) => <li key={c.key} className="row top between"><Link className="wrap-any" style={{ color: 'inherit' }} to={keep(`/infrastructure/${c.entity_id}`)}>{c.message}</Link><span className="faint nowrap">{when(c.at)}</span></li>)}</ul> : <p className="muted">No rollouts, restarts or node changes in this time range.</p>}
+        </Section>
+        <Section className="c4" title="Sources" aside={<Link to={keep('/integrations')}>Integrations</Link>}>
+          <ul className="lines">
+            <li className="row between"><span>Agent telemetry</span>{d.ingestion.signals.length ? <span className="muted">Received <Time at={d.ingestion.signals.map((s) => s.last_at).sort().at(-1)} /></span> : <span className="faint">Nothing in the last hour</span>}</li>
+            {d.adapters.map((a) => <li key={a.id} className="row between"><span className="truncate cap">{a.id.replace(':', ', ')}</span>{!a.enabled ? <Status tone="none">Paused</Status> : a.last_error ? <Status tone="crit" title={a.last_error}>Failing</Status> : a.last_success_at ? <span className="muted">Collected <Time at={a.last_success_at} /></span> : <Status tone="none">Waiting</Status>}</li>)}
+          </ul>
+        </Section>
       </div>
     </div>
   );
-}
-const KindIconSmall = ({ kind }: { kind: Data['changes'][number]['entity_kind'] }) => <span style={{ display: 'inline-flex', width: 15 }}><KindIcon kind={kind} /></span>;
-export function Figure({ label, value, note, to }: { label: string; value: string | null; note?: ReactNode; to?: string }) {
-  const inner = <><div className="label">{label}</div><div className={`value ${value === null ? 'na' : ''}`}>{value ?? 'Not available'}</div><div className="note">{note}</div></>;
-  return to ? <Link className="figure" to={to}>{inner}</Link> : <div className="figure">{inner}</div>;
 }

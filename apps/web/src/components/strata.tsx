@@ -1,9 +1,8 @@
-import { AlertTriangle, Minus, Plus } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';
 import { KIND, plural, shortName } from '../lib/format.ts';
 import type { Topology, TopologyEdge, TopologyNode } from '../lib/types.ts';
 import { useWidth } from './chart.tsx';
-import { CertaintyLegend, KindIcon } from './ui.tsx';
+import { CertaintyLegend, Glyph } from './ui.tsx';
 
 /**
  * AION's main picture: a cross-section of the running system. Agents on top, the services they call
@@ -15,7 +14,7 @@ type Tone = '' | 's-warn' | 's-crit';
 interface Placed { node: TopologyNode; x: number; y: number; w: number; h: number; bay?: string }
 interface Wire { id: string; d: string; from: string; to: string; method: string; via: string[] }
 const SERVICE = new Set(['model_endpoint', 'mcp_server', 'database', 'cache', 'message_broker']);
-const AGENT_H = 46; const SERVICE_H = 40; const POD_H = 30; const GPU_H = 38; const GAP = 12;
+const AGENT_H = 46; const SERVICE_H = 38; const POD_H = 28; const GPU_H = 30; const GAP = 12;
 const toneOf = (n: TopologyNode): Tone => (n.status === 'critical' || n.status === 'unreachable' ? 's-crit' : n.active_alerts > 0 ? 's-warn' : n.status === 'degraded' || n.status === 'stale' ? 's-warn' : '');
 
 export interface StrataFilter { tools?: boolean; ended?: boolean; activeOnly?: boolean }
@@ -52,7 +51,7 @@ export function layout(t: Topology, width: number, f: StrataFilter = {}) {
 
   const held = new Map(machines.map((m) => [m.id, {
     p: pods.filter((p) => home.get(p.id) === m.id).sort((a, b) => Number(active.has(b.id)) - Number(active.has(a.id)) || a.name.localeCompare(b.name)),
-    g: t.nodes.filter((n) => n.kind === 'gpu_device' && home.get(n.id) === m.id && n.status !== 'terminated').sort((a, b) => a.name.localeCompare(b.name)),
+    g: t.nodes.filter((n) => n.kind === 'gpu_device' && home.get(n.id) === m.id && n.status !== 'terminated').sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })),
   }]));
   // A machine is as wide as what it holds: idle ones stay narrow, busy ones get a second column of pods.
   const weight = (m: TopologyNode) => { const { p, g } = held.get(m.id)!; return p.length > 4 ? 1.9 : p.length || g.length ? 1.15 : 0.7; };
@@ -87,14 +86,14 @@ export function layout(t: Topology, width: number, f: StrataFilter = {}) {
   const bays: (Placed & { empty: boolean; more: number })[] = [];
   for (const row of rows) {
     if (!row.length) continue;
-    const shape = row.map((m) => { const { p, g } = held.get(m.id)!; const { x, w } = bayAt.get(m.id)!; const cols = p.length > 4 && w > 300 ? 2 : 1; const shown = p.slice(0, cols * 7); return { m, x, w, cols, g, shown, more: p.length - shown.length, tall: 44 + Math.ceil(shown.length / cols) * (POD_H + 6) + (p.length > shown.length ? 20 : 0) + (g.length ? GPU_H + 16 : 6) }; });
+    const shape = row.map((m) => { const { p, g } = held.get(m.id)!; const { x, w } = bayAt.get(m.id)!; const cols = p.length > 4 && w > 300 ? 2 : 1; const shown = p.slice(0, cols * 7); return { m, x, w, cols, g, shown, more: p.length - shown.length, tall: 42 + Math.ceil(shown.length / cols) * (POD_H + 6) + (p.length > shown.length ? 20 : 0) + (g.length ? GPU_H + 16 : 6) }; });
     const tall = Math.max(...shape.map((k) => k.tall), 78);
     for (const { m, x, w, cols, g, shown, more } of shape) {
       const bay = { node: m, x, y, w, h: tall, empty: !shown.length, more };
       bays.push(bay);
       at.set(m.id, bay);
       const pw = (w - 44 - (cols - 1) * 24) / cols;
-      shown.forEach((node, k) => { place({ node, x: x + 22 + (k % cols) * (pw + 24), y: y + 42 + Math.floor(k / cols) * (POD_H + 6), w: pw, h: POD_H, bay: m.id }); });
+      shown.forEach((node, k) => { place({ node, x: x + 22 + (k % cols) * (pw + 24), y: y + 38 + Math.floor(k / cols) * (POD_H + 6), w: pw, h: POD_H, bay: m.id }); });
       const gn = Math.min(g.length, 4);
       const gw = (w - 44 - 8 * (gn - 1)) / Math.max(1, gn);
       g.slice(0, 4).forEach((node, k) => { place({ node, x: x + 22 + k * (gw + 8), y: y + tall - GPU_H - 12, w: gw, h: GPU_H, bay: m.id }); });
@@ -122,7 +121,8 @@ export function layout(t: Topology, width: number, f: StrataFilter = {}) {
     else if (e.type === 'USES_DEVICE') add(e, e.from, e.to);
     else if (e.type === 'CONNECTS_TO') { const owner = t.edges.find((x) => x.type === 'DEPLOYED_AS' && x.to === e.from && byId.get(x.from)?.kind === 'mcp_server'); if (owner && podIds.has(e.from)) add(e, owner.from, e.to); }
   }
-  return { twice, W, height: machines.length ? Math.max(y - 22, 120) : y - 66, cells, bays, wires: [...new Map(wires.map((x) => [`${x.from}>${x.to}`, x])).values()], tone, hiddenAgents, hiddenMachines };
+  const layers = [...(agents.length ? [{ name: 'Agents', y: AGENT_H / 2 }] : []), ...(services.length ? [{ name: 'Services they call', y: serviceY + SERVICE_H / 2 }] : []), ...(bays[0] ? [{ name: 'Machines, with their pods and GPUs', y: bays[0].y + bays[0].h / 2 }] : [])];
+  return { layers, twice, W, height: machines.length ? Math.max(y - 22, 120) : y - 66, cells, bays, wires: [...new Map(wires.map((x) => [`${x.from}>${x.to}`, x])).values()], tone, hiddenAgents, hiddenMachines };
 }
 
 /** Everything upstream and downstream of one cell, following lines in one direction at a time. */
@@ -140,7 +140,9 @@ export function Strata({ data, util, selected, onSelect, filter, zoomable }: { d
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
-  const l = useMemo(() => layout(data, width - 4, filter), [data, width, filter]);
+  // Layer names stand in a margin of their own where there is room for one.
+  const margin = width > 1000 ? 112 : 0;
+  const l = useMemo(() => layout(data, width - 4 - margin, filter), [data, width, margin, filter]);
   const held = useMemo(() => { const m = new Map<string, string[]>(); for (const c of l.cells) if (c.bay) m.set(c.bay, [...(m.get(c.bay) ?? []), c.node.id]); return m; }, [l]);
   const focus = hover ?? selected ?? null;
   const lit = useMemo(() => (focus ? connected(focus, l.wires, held) : null), [focus, l, held]);
@@ -159,25 +161,26 @@ export function Strata({ data, util, selected, onSelect, filter, zoomable }: { d
   }, [l]);
   const cls = (n: TopologyNode) => `${l.tone(n)} ${lit ? (lit.has(n.id) ? '' : 'dim') : ''} ${selected === n.id ? 'lit' : ''} ${n.status === 'terminated' ? 'ended' : ''}`;
   const events = (n: TopologyNode) => ({ onMouseEnter: () => setHover(n.id), onMouseLeave: () => setHover(null), onFocus: () => setHover(n.id), onBlur: () => setHover(null), onClick: () => onSelect(n), 'aria-pressed': selected === n.id, title: `${KIND[n.kind]}: ${n.name}${n.source_status ? ` (${n.source_status})` : ''}` });
-  const wrap: CSSProperties = { width: l.W * zoom, height: l.height * zoom };
+  const wrap: CSSProperties = { width: (l.W + margin) * zoom, height: (l.height + 4) * zoom };
   return (
     <div>
-      <div className="strata" ref={ref} style={{ padding: 2 }}>
-        <div style={wrap}><div className="plane" style={{ width: l.W, height: l.height, transform: `scale(${zoom})` }}>
-          {l.bays.map((b) => <div key={b.node.id} className={`bay ${toneOf(b.node)}`} style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: lit && !lit.has(b.node.id) && !(held.get(b.node.id) ?? []).some((x) => lit.has(x)) ? 0.4 : 1 }}><button type="button" className="head" {...events(b.node)}><KindIcon kind={b.node.kind} /><span className="truncate">{b.node.name}</span>{toneOf(b.node) && <AlertTriangle aria-label="Needs attention" style={{ marginLeft: 'auto', color: toneOf(b.node) === 's-crit' ? 'var(--critical)' : 'var(--warning)' }} />}</button>{b.empty && <p>No agent workloads</p>}{b.more > 0 && <p style={{ inset: 'auto 14px 58px 24px' }}>{plural(b.more, 'more pod')}</p>}</div>)}
+      <div className="strata" ref={ref}>
+        <div style={wrap}><div className="plane" style={{ width: l.W, height: l.height, marginLeft: margin * zoom, transform: `scale(${zoom})` }}>
+          {margin > 0 && l.layers.map((x) => <span key={x.name} className="stratum" style={{ left: -margin, top: x.y, translate: '0 -50%' }}>{x.name}</span>)}
+          {l.bays.map((b) => <div key={b.node.id} className={`bay ${toneOf(b.node)}`} style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: lit && !lit.has(b.node.id) && !(held.get(b.node.id) ?? []).some((x) => lit.has(x)) ? 0.4 : 1 }}><button type="button" className="head" {...events(b.node)}><span className="truncate">{b.node.name}</span>{toneOf(b.node) && <Glyph tone={toneOf(b.node) === 's-crit' ? 'crit' : 'warn'} label="Needs attention" />}</button>{b.empty && <p>No agent work here</p>}{b.more > 0 && <p style={{ inset: 'auto 12px 48px 22px' }}>{plural(b.more, 'more pod')}</p>}</div>)}
           <svg className="wires" width={l.W} height={l.height} aria-hidden>{[...l.wires].sort((a, b) => Number(hot.has(a.id)) - Number(hot.has(b.id))).map((w) => { const on = lit ? lit.has(w.from) && lit.has(w.to) : false; const h = hot.get(w.id); return <path key={w.id} d={w.d} className={`wire ${w.method} ${lit ? (on ? (h ? (h === 's-crit' ? 'hot-crit' : 'hot-warn') : 'lit') : 'dim') : h ? (h === 's-crit' ? 'hot-crit' : 'hot-warn') : ''}`} />; })}</svg>
           {l.cells.map(({ node: n, x, y, w, h }) => {
             const style = { left: x, top: y, width: w, height: h };
-            if (n.kind === 'gpu_device') { const u = util?.get(n.id) ?? null; return <button type="button" key={n.id} className={`cell gpu-cell ${cls(n)}`} style={style} {...events(n)}>{w > 124 && <KindIcon kind={n.kind} />}<span className="grow truncate"><span className="t">GPU {String(n.labels.index ?? n.name.split(' ').at(-1))}</span></span><span className="d num">{u === null ? '' : `${Math.round(u)}%`}</span>{u !== null && <span className="fill" style={{ width: `${u}%` }} />}</button>; }
-            if (n.kind === 'agent') return <button type="button" key={n.id} className={`cell ${cls(n)}`} style={style} {...events(n)}><KindIcon kind={n.kind} /><span className="grow" style={{ minWidth: 0 }}><span className="t truncate" style={{ display: 'block', lineHeight: 1.3 }}>{n.name}</span><span className="d truncate" style={{ display: 'block', lineHeight: 1.3 }}>{plural(n.runs, 'run')}{n.failed > 0 && <span style={{ color: 'var(--critical)' }}>, {n.failed} failed</span>}</span></span></button>;
-            return <button type="button" key={n.id} className={`cell ${cls(n)}`} style={style} {...events(n)}><KindIcon kind={n.kind} /><span className="grow truncate t">{n.kind === 'pod' ? (n.group ?? n.name) : shortName(n.kind, n.name)}</span>{n.kind === 'pod' && l.twice.has(n.group ?? n.name) && <span className="d truncate">{String(n.labels.namespace ?? '')}</span>}{n.kind !== 'pod' && w > 150 && <span className="d hide-sm">{n.kind === 'model_endpoint' ? 'Model' : n.kind === 'mcp_server' ? 'MCP' : ''}</span>}</button>;
+            if (n.kind === 'gpu_device') { const u = util?.get(n.id) ?? null; return <button type="button" key={n.id} className={`cell gpu-cell ${cls(n)}`} style={style} {...events(n)}>{u !== null && <span className="fill" style={{ width: `${u}%` }} />}<span className="t truncate">{w > 84 ? 'GPU ' : ''}{String(n.labels.index ?? n.name.split(' ').at(-1))}</span><span className="d num">{u === null ? '' : `${Math.round(u)}%`}</span></button>; }
+            if (n.kind === 'agent') return <button type="button" key={n.id} className={`cell agent ${cls(n)}`} style={style} {...events(n)}><span className="t truncate">{n.name}</span><span className="d truncate">{plural(n.runs, 'run')}{n.failed > 0 && <>, <span className="fail">{n.failed} failed</span></>}</span></button>;
+            return <button type="button" key={n.id} className={`cell ${cls(n)}`} style={style} {...events(n)}><span className="grow truncate t">{n.kind === 'pod' ? (n.group ?? n.name) : shortName(n.kind, n.name)}</span>{n.kind === 'pod' && l.twice.has(n.group ?? n.name) && <span className="d truncate">{String(n.labels.namespace ?? '')}</span>}{n.kind !== 'pod' && w > 150 && <span className="d hide-sm">{n.kind === 'model_endpoint' ? 'Model' : n.kind === 'mcp_server' ? 'MCP server' : KIND[n.kind]}</span>}</button>;
           })}
         </div></div>
       </div>
-      <div className="legend" style={{ marginTop: 14 }}>
+      <div className="legend" style={{ marginTop: 16 }}>
         <CertaintyLegend />
         {(l.hiddenAgents > 0 || l.hiddenMachines > 0) && <span>Not shown: {[l.hiddenAgents && plural(l.hiddenAgents, 'agent'), l.hiddenMachines && plural(l.hiddenMachines, 'machine')].filter(Boolean).join(', ')}. Use the list to see all.</span>}
-        {zoomable && <span style={{ marginLeft: 'auto' }}><button type="button" className="btn icon" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}><Minus aria-hidden /></button><button type="button" className="btn icon" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom((z) => Math.min(2, z + 0.2))}><Plus aria-hidden /></button></span>}
+        {zoomable && <span style={{ marginLeft: 'auto' }}><button type="button" className="btn" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}>−</button><button type="button" className="btn" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom((z) => Math.min(2, z + 0.2))}>+</button></span>}
       </div>
     </div>
   );
