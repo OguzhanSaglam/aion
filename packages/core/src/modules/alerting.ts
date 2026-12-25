@@ -1,6 +1,7 @@
+import { METRICS } from '@aion/adapter-prometheus';
 import type { EntityKind, IncidentState, MetricsBackend, Severity } from '@aion/contracts';
 import type { Db, Row, TenantTx } from '../db.ts';
-import { AppError, iso, isoOrNull, newId, notFound, quantile } from '../util.ts';
+import { AppError, badRequest, iso, isoOrNull, newId, notFound, quantile } from '../util.ts';
 import type { Access } from './identity.ts';
 import { audit } from './audit.ts';
 import { walk } from './correlation.ts';
@@ -8,13 +9,14 @@ import { listChanges, type ProjectScope, toEntity } from './inventory.ts';
 import { queueNotifications } from './notifications.ts';
 import { formatValue, metricDefinition, pooled, runMetric, selectorFor } from './metrics.ts';
 
-export type RuleCondition =
+/** `name_contains` narrows a rule to resources or agents whose name contains the text. */
+export type RuleCondition = { name_contains?: string } & (
   | { type: 'metric'; kind: EntityKind; metric: string; op: '>' | '<'; threshold: number }
   | { type: 'entity_status'; kind: EntityKind; statuses: string[] }
   | { type: 'run_failure_rate'; window_seconds: number; min_runs: number; threshold_percent: number }
-  | { type: 'run_latency'; window_seconds: number; baseline_seconds: number; min_runs: number; factor: number };
+  | { type: 'run_latency'; window_seconds: number; baseline_seconds: number; min_runs: number; factor: number });
 
-export interface AlertRule { id: string; name: string; description: string; severity: Severity; condition: RuleCondition; for_seconds: number; enabled: boolean }
+export interface AlertRule { id: string; name: string; description: string; severity: Severity; condition: RuleCondition; for_seconds: number; enabled: boolean; custom?: boolean }
 
 export const DEFAULT_RULES: AlertRule[] = [
   { id: 'node-not-ready', name: 'Node not ready', description: 'The Kubernetes node reports NotReady, or the control plane lost contact with it.', severity: 'critical', for_seconds: 0, enabled: true, condition: { type: 'entity_status', kind: 'node', statuses: ['critical', 'unreachable'] } },
@@ -31,6 +33,61 @@ export async function seedRules(tx: TenantTx): Promise<void> {
       [r.id, tx.tenantId, r.name, r.description, r.severity, JSON.stringify(r.condition), r.for_seconds, r.enabled]);
   }
 }
+export interface NewRule { name: string; severity: Severity; for_seconds: number; type: RuleCondition['type']; name_contains?: string | null; kind?: string; metric?: string; op?: '>' | '<'; threshold?: number; window_minutes?: number; min_runs?: number }
+const MAX_CUSTOM_RULES = 100;
+const WATCHED_STATUS: Partial<Record<EntityKind, string[]>> = { node: ['critical', 'unreachable'], host: ['critical', 'unreachable'], pod: ['critical'], workload: ['critical', 'degraded'], gpu_device: ['critical', 'degraded'] };
+
+/** Adds a rule from the parts a person chose. Everything is checked against what AION can really evaluate. */
+export async function createRule(tx: TenantTx, access: Access, r: NewRule): Promise<AlertRule> {
+  const name = r.name.trim();
+  if (!name) throw badRequest('Give the rule a name');
+  const only = r.name_contains?.trim();
+  const scope = only ? { name_contains: only } : {};
+  const where = only ? ` with a name that contains "${only}"` : '';
+  const need = (v: number | undefined, min: number, max: number, what: string) => { if (v === undefined || !(v >= min && v <= max)) throw badRequest(`${what} has to be between ${min} and ${max}`); return v; };
+  const minutes = () => need(r.window_minutes ?? 15, 5, 60, 'The period in minutes');
+  let condition: RuleCondition;
+  let description: string;
+  if (r.type === 'metric') {
+    const def = metricDefinition(r.kind as EntityKind, r.metric ?? '');
+    if (!def) throw badRequest('Choose a metric');
+    if (r.op !== '>' && r.op !== '<') throw badRequest('Choose above or below');
+    const threshold = need(r.threshold, 0, 1e15, 'The threshold');
+    condition = { ...scope, type: 'metric', kind: r.kind as EntityKind, metric: def.key, op: r.op, threshold };
+    description = `${def.title} ${r.op === '>' ? 'above' : 'below'} ${formatValue(threshold, def.unit)} on any ${KIND_WORD[r.kind as EntityKind] ?? r.kind}${where}.`;
+  } else if (r.type === 'entity_status') {
+    const statuses = WATCHED_STATUS[r.kind as EntityKind];
+    if (!statuses) throw badRequest('Choose what to watch');
+    condition = { ...scope, type: 'entity_status', kind: r.kind as EntityKind, statuses };
+    description = `Any ${KIND_WORD[r.kind as EntityKind] ?? r.kind}${where} is reported as ${statuses.join(' or ')}.`;
+  } else if (r.type === 'run_failure_rate') {
+    const m = minutes();
+    condition = { ...scope, type: 'run_failure_rate', window_seconds: m * 60, min_runs: need(r.min_runs ?? 5, 2, 10_000, 'The number of runs'), threshold_percent: need(r.threshold, 1, 100, 'The percentage') };
+    description = `At least ${condition.threshold_percent}% of an agent's runs, and at least two, failed in ${m} minutes. Agents${where || ' of any name'}.`;
+  } else {
+    const m = minutes();
+    condition = { ...scope, type: 'run_latency', window_seconds: m * 60, baseline_seconds: 3600, min_runs: need(r.min_runs ?? 4, 2, 10_000, 'The number of runs'), factor: need(r.threshold, 1.1, 100, 'The factor') };
+    description = `Median run time over ${m} minutes is at least ${condition.factor} times that of the hour before. Agents${where || ' of any name'}.`;
+  }
+  const [n] = await tx.query('SELECT count(*) AS n FROM alert_rules WHERE tenant_id = $1 AND custom', [tx.tenantId]);
+  if (Number(n!.n) >= MAX_CUSTOM_RULES) throw badRequest(`An organization can have ${MAX_CUSTOM_RULES} rules of its own`);
+  const id = newId('rule');
+  await tx.query('INSERT INTO alert_rules (id, tenant_id, name, description, severity, condition, for_seconds, enabled, custom) VALUES ($1,$2,$3,$4,$5,$6,$7,true,true)', [id, tx.tenantId, name, description, r.severity, JSON.stringify(condition), r.for_seconds]);
+  await audit(tx, { actor: access.principal.subject, action: 'alert_rule.create', target: id, outcome: 'success', detail: { name, severity: r.severity, condition } });
+  return (await listRules(tx)).find((x) => x.id === id)!;
+}
+export async function deleteRule(tx: TenantTx, access: Access, id: string): Promise<void> {
+  const [r] = await tx.query('DELETE FROM alert_rules WHERE tenant_id = $1 AND id = $2 AND custom RETURNING name', [tx.tenantId, id]);
+  if (!r) throw notFound('Alert rule');
+  await audit(tx, { actor: access.principal.subject, action: 'alert_rule.delete', target: id, outcome: 'success', detail: { name: r.name } });
+}
+const KIND_WORD: Partial<Record<EntityKind, string>> = { node: 'node', host: 'host', pod: 'pod', workload: 'workload', gpu_device: 'GPU', inference_server: 'model server' };
+/** What a rule can be built from, for the form. */
+export const ruleOptions = () => ({
+  metrics: METRICS.flatMap((m) => m.kinds.map((kind) => ({ kind, kind_title: KIND_WORD[kind] ?? kind, key: m.key, title: m.title, unit: m.unit }))),
+  status_kinds: (Object.keys(WATCHED_STATUS) as EntityKind[]).map((kind) => ({ kind, title: KIND_WORD[kind] ?? kind })),
+});
+
 /** Only the numbers are editable. What a rule looks at is fixed, so a change cannot turn it into something else. */
 export async function updateRule(tx: TenantTx, access: Access, id: string, change: { enabled?: boolean; for_seconds?: number; threshold?: number; severity?: Severity }): Promise<AlertRule> {
   const rule = (await listRules(tx)).find((r) => r.id === id);
@@ -41,13 +98,13 @@ export async function updateRule(tx: TenantTx, access: Access, id: string, chang
     else if (c.type === 'run_failure_rate') c.threshold_percent = change.threshold;
     else if (c.type === 'run_latency') c.factor = change.threshold;
     else throw new AppError(400, 'bad_request', 'This rule has no threshold');
-    if (!(change.threshold > 0) || (c.type === 'run_latency' && change.threshold < 1.1) || (c.type === 'run_failure_rate' && change.threshold > 100)) throw new AppError(400, 'bad_request', 'The threshold is out of range');
+    if (change.threshold < 0 || (c.type !== 'metric' && change.threshold === 0) || (c.type === 'run_latency' && change.threshold < 1.1) || (c.type === 'run_failure_rate' && change.threshold > 100)) throw new AppError(400, 'bad_request', 'The threshold is out of range');
   }
   await tx.query('UPDATE alert_rules SET condition = $3, enabled = $4, for_seconds = $5, severity = $6 WHERE tenant_id = $1 AND id = $2', [tx.tenantId, id, JSON.stringify(c), change.enabled ?? rule.enabled, change.for_seconds ?? rule.for_seconds, change.severity ?? rule.severity]);
   await audit(tx, { actor: access.principal.subject, action: 'alert_rule.update', target: id, outcome: 'success', detail: { ...change } });
   return (await listRules(tx)).find((r) => r.id === id)!;
 }
-export const listRules = (tx: TenantTx) => tx.query<AlertRule>('SELECT id, name, description, severity, condition, for_seconds, enabled FROM alert_rules WHERE tenant_id = $1 ORDER BY name', [tx.tenantId]);
+export const listRules = (tx: TenantTx) => tx.query<AlertRule>('SELECT id, name, description, severity, condition, for_seconds, enabled, custom FROM alert_rules WHERE tenant_id = $1 ORDER BY name', [tx.tenantId]);
 
 interface Outcome {
   rule: AlertRule; entityId: string; entityName: string; kind: EntityKind;
@@ -57,8 +114,9 @@ interface Outcome {
 
 async function evaluateRule(db: Db, tenantId: string, backend: MetricsBackend | null, rule: AlertRule, now: Date): Promise<Outcome[]> {
   const c = rule.condition;
+  const only = c.name_contains?.toLowerCase() ?? '';
   if (c.type === 'entity_status') {
-    const rows = await db.tenant(tenantId, (tx) => tx.query(`SELECT * FROM entities WHERE tenant_id = $1 AND kind = $2 AND status <> 'terminated'`, [tenantId, c.kind]));
+    const rows = await db.tenant(tenantId, (tx) => tx.query(`SELECT * FROM entities WHERE tenant_id = $1 AND kind = $2 AND status <> 'terminated' AND strpos(lower(name), $3) > 0`, [tenantId, c.kind, only]));
     return rows.map((r) => ({
       rule, entityId: r.id, entityName: r.name, kind: c.kind, since: now, value: null, threshold: null, unit: null, evidence: { source_status: r.source_status },
       // Stale and unknown are gaps in what we know. They neither raise nor clear an alert.
@@ -71,7 +129,7 @@ async function evaluateRule(db: Db, tenantId: string, backend: MetricsBackend | 
     if (!def) return [];
     const window = { from: new Date(+now - Math.max(rule.for_seconds, 60) * 1000), to: now };
     const targets = await db.tenant(tenantId, async (tx) => {
-      const rows = await tx.query(`SELECT * FROM entities WHERE tenant_id = $1 AND kind = $2 AND status <> 'terminated' LIMIT 1000`, [tenantId, c.kind]);
+      const rows = await tx.query(`SELECT * FROM entities WHERE tenant_id = $1 AND kind = $2 AND status <> 'terminated' AND strpos(lower(name), $3) > 0 LIMIT 1000`, [tenantId, c.kind, only]);
       const out = [];
       for (const r of rows) { const e = toEntity(r); out.push({ e, sel: await selectorFor(tx, e, window) }); }
       return out;
@@ -93,7 +151,7 @@ async function evaluateRule(db: Db, tenantId: string, backend: MetricsBackend | 
   const span = c.type === 'run_latency' ? c.window_seconds + c.baseline_seconds : c.window_seconds;
   const rows = await db.tenant(tenantId, (tx) => tx.query(
     `SELECT r.agent_name, r.project_id, r.status, r.started_at, r.ended_at, r.entity_id, e.attributes->>'agent_entity_id' AS agent_entity FROM agent_runs r JOIN entities e ON e.id = r.entity_id
-     WHERE r.tenant_id = $1 AND r.ended_at BETWEEN $2 AND $3`, [tenantId, iso(+now - span * 1000), iso(now)]));
+     WHERE r.tenant_id = $1 AND r.ended_at BETWEEN $2 AND $3 AND strpos(lower(r.agent_name), $4) > 0`, [tenantId, iso(+now - span * 1000), iso(now), only]));
   const byAgent = Map.groupBy(rows, (r) => r.agent_entity as string);
   const cut = +now - c.window_seconds * 1000;
   return [...byAgent].flatMap(([entityId, runs]): Outcome[] => {
@@ -188,7 +246,8 @@ export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsB
           await tx.query(`UPDATE alerts SET state = 'resolved', resolved_at = $3, last_evaluated_at = $3, no_data = false WHERE tenant_id = $1 AND id = $2`, [tenantId, current.id, iso(now)]);
           if (current.incident_id) { await event(tx, current.incident_id, now, 'alert_resolved', `${o.rule.name} cleared on ${o.entityName}`); touched.add(current.incident_id); }
         } else {
-          await tx.query(`UPDATE alerts SET last_evaluated_at = $3, no_data = $4, value = CASE WHEN $4 THEN value ELSE greatest(value, $5) END WHERE tenant_id = $1 AND id = $2`, [tenantId, current.id, iso(now), o.state === 'no_data', o.value]);
+          await tx.query(`UPDATE alerts SET last_evaluated_at = $3, no_data = $4, value = CASE WHEN $4 THEN value WHEN $6 THEN least(value, $5) ELSE greatest(value, $5) END WHERE tenant_id = $1 AND id = $2`,
+            [tenantId, current.id, iso(now), o.state === 'no_data', o.value, o.rule.condition.type === 'metric' && o.rule.condition.op === '<']);
         }
         continue;
       }
@@ -209,13 +268,16 @@ export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsB
       fired++;
     }
     // The subject no longer exists (a replaced pod, for instance), so its alert has nothing left to watch.
+    // The same goes for an alert whose rule was turned off or deleted.
+    const active = new Set(rules.map((r) => r.id));
     for (const [key, a] of byKey) {
       if (evaluated.has(key)) continue;
       const [e] = await tx.query('SELECT status, name FROM entities WHERE id = $1', [a.entity_id]);
-      if (e?.status !== 'terminated') continue;
+      const off = !active.has(a.rule_id);
+      if (!off && e?.status !== 'terminated') continue;
       resolved++;
       await tx.query(`UPDATE alerts SET state = 'resolved', resolved_at = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, a.id, iso(now)]);
-      if (a.incident_id) { await event(tx, a.incident_id, now, 'alert_resolved', `${a.rule_name} ended: ${e.name} no longer exists`); touched.add(a.incident_id); }
+      if (a.incident_id) { await event(tx, a.incident_id, now, 'alert_resolved', off ? `${a.rule_name} on ${e!.name} ended: the rule is off` : `${a.rule_name} ended: ${e!.name} no longer exists`); touched.add(a.incident_id); }
     }
     for (const id of touched) await refreshIncident(tx, id, now, created.has(id));
     if (touched.size) await tx.query("INSERT INTO outbox (tenant_id, topic) VALUES ($1, 'incidents')", [tenantId]);

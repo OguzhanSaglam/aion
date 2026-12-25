@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { ACTION_CATALOG, ACTIVE_RUN_STATUSES, type EntityKind, type IncidentState, type MetricSeries, type Permission } from '@aion/contracts';
 import { manifest as otlpManifest, SEMCONV_BASELINE } from '@aion/adapter-opentelemetry';
 import { manifest as prometheusManifest, metricsForKind } from '@aion/adapter-prometheus';
@@ -6,6 +7,7 @@ import {
   incidentAlerts, incidentTimeline, incidentWindow, ingestionHealth, investigate, issueToken, listActionRequests, listAgents, listAudit, listChanges, listEntities, listIncidents, listInvestigations, listPolicies, listRules, listRuns, listTenants,
   loadAccess, loadEdges, notFound, overview, type Principal, requestAction, type Runtime, setIncidentState, setPolicyEnabled, setReadOnly, syncByIdNow, type TenantTx, topology, verifyAudit, type Window,
   type ConnectionConfig, createChannel, createEnvironment, createInvite, createProject, deleteChannel, deleteConnection, deliverNotifications, listChannels, listConnections, listMembers, queueTest, revokeInvite, saveConnection, type SecretBox, setMemberGrants, updateRule,
+  createPasswordReset, createRule, deleteRule, exportAuditPage, type NewRule, ruleOptions,
 } from '@aion/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.ts';
@@ -225,6 +227,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     return { investigation, entities: Object.fromEntries([...(await getEntities(tx, ids, projects))].map(([id, e]) => [id, { id, name: e.name, kind: e.kind, status: e.status, run_id: e.external_ids.run_id ?? null }])) };
   });
   read('/alert-rules', 'incidents:read', ({ tx }) => listRules(tx));
+  read('/alert-rules/options', 'incidents:read', async () => ruleOptions());
 
   // Policy and approvals
   read('/policies', 'policies:read', async ({ a, tx }) => ({ policies: await listPolicies(tx), read_only: (await tx.query('SELECT read_only_mode FROM tenants WHERE id = $1', [a.tenantId]))[0]!.read_only_mode }));
@@ -351,7 +354,15 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const c = (await db.tenant(a.tenantId, listChannels)).find((x) => x.id === req.params.id);
     return c!.last_delivery;
   });
-  app.patch<{ Params: { id: string }; Body: { enabled?: boolean; for_seconds?: number; threshold?: number; severity?: 'critical' | 'warning' | 'info' } }>('/alert-rules/:id', body({ enabled: { type: 'boolean' }, for_seconds: { type: 'integer', minimum: 0, maximum: 3600 }, threshold: { type: 'number', exclusiveMinimum: 0, maximum: 1e9 }, severity: { enum: ['critical', 'warning', 'info'] } }, []), async (req) => { const a = await manage(req); return db.tenant(a.tenantId, (tx) => updateRule(tx, a, req.params.id, req.body)); });
+  app.patch<{ Params: { id: string }; Body: { enabled?: boolean; for_seconds?: number; threshold?: number; severity?: 'critical' | 'warning' | 'info' } }>('/alert-rules/:id', body({ enabled: { type: 'boolean' }, for_seconds: { type: 'integer', minimum: 0, maximum: 3600 }, threshold: { type: 'number', minimum: 0, maximum: 1e15 }, severity: { enum: ['critical', 'warning', 'info'] } }, []), async (req) => { const a = await manage(req); return db.tenant(a.tenantId, (tx) => updateRule(tx, a, req.params.id, req.body)); });
+  app.post<{ Body: NewRule }>('/alert-rules', body({ name: str(80), severity: { enum: ['critical', 'warning', 'info'] }, for_seconds: { type: 'integer', minimum: 0, maximum: 3600 }, type: { enum: ['metric', 'entity_status', 'run_failure_rate', 'run_latency'] }, name_contains: orNull(100), kind: str(40), metric: str(60), op: { enum: ['>', '<'] }, threshold: { type: 'number' }, window_minutes: { type: 'integer' }, min_runs: { type: 'integer' } }, ['name', 'severity', 'for_seconds', 'type']), async (req, reply) => { const a = await manage(req); return reply.code(201).send(await db.tenant(a.tenantId, (tx) => createRule(tx, a, req.body))); });
+  app.delete<{ Params: { id: string } }>('/alert-rules/:id', async (req) => { const a = await manage(req); await db.tenant(a.tenantId, (tx) => deleteRule(tx, a, req.params.id)); return { ok: true }; });
+  app.post<{ Params: { id: string } }>('/settings/members/:id/reset-link', async (req, reply) => {
+    const a = await manage(req);
+    if (!/^[0-9a-f-]{36}$/.test(req.params.id)) throw notFound('Member');
+    const r = await createPasswordReset(db, a, req.params.id);
+    return reply.code(201).send({ email: r.email, expires_at: r.expires_at, link: `${o.publicUrl}/reset#${r.token}` });
+  });
   app.delete<{ Params: { id: string } }>('/ingest-tokens/:id', async (req) => {
     const a = await access(req, 'integrations:manage');
     const [t] = /^[0-9a-f-]{36}$/.test(req.params.id) ? await db.tenant(a.tenantId, (tx) => tx.query('SELECT project_id FROM ingest_tokens WHERE tenant_id = $1 AND id = $2', [a.tenantId, req.params.id])) : [];
@@ -364,6 +375,12 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
 
   // Audit
   read('/audit', 'audit:read', ({ tx, q }) => listAudit(tx, { limit: intOf(q.limit, 100, 1, 500), ...(q.before ? { before: intOf(q.before, 0, 0, Number.MAX_SAFE_INTEGER) } : {}) }));
+  app.get('/audit/export', async (req, reply) => {
+    const a = await access(req, 'audit:read');
+    await db.tenant(a.tenantId, (tx) => audit(tx, { actor: a.principal.subject, action: 'audit.export', target: a.tenantId, outcome: 'success' }));
+    const lines = async function* () { for (let after = 0; ;) { const page = await db.tenant(a.tenantId, (tx) => exportAuditPage(tx, after, 1000)); if (page.length) yield page.map((e) => `${JSON.stringify(e)}\n`).join(''); if (page.length < 1000) return; after = page.at(-1)!.seq; } };
+    return reply.header('content-type', 'application/x-ndjson').header('content-disposition', 'attachment; filename="aion-audit.jsonl"').send(Readable.from(lines()));
+  });
   read('/audit/verify', 'audit:read', ({ tx }) => verifyAudit(tx));
 
   read('/search', 'telemetry:read', async ({ tx, q, projects }) => {

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  acceptInvite, AppError, changePassword, completeSetup, createSession, type Db, describeInvite, endSession, findOrCreateUser, needsSetup, passwordLogin, type Principal, RateLimiter, type SecretBox, sessionPrincipal, type SetupInput, tooMany,
+  acceptInvite, AppError, changePassword, completeSetup, createSession, describePasswordReset, endOtherSessions, redeemPasswordReset, type Db, describeInvite, endSession, findOrCreateUser, needsSetup, passwordLogin, type Principal, RateLimiter, type SecretBox, sessionPrincipal, type SetupInput, tooMany,
 } from '@aion/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
@@ -106,7 +106,14 @@ export class Auth {
       if (!user) await this.#startSession(reply, id);
       return { ok: true };
     });
+    app.post('/auth/sessions/end-others', async (req) => ({ ended: await endOtherSessions(this.#db, (await this.authenticate(req)).userId, req.cookies[this.cookieName] ?? '') }));
     if (this.#c.authMode === 'local') {
+      app.post<{ Body: { token: string } }>('/auth/reset', body({ token: text(200) }, ['token']), async (req) => { this.#throttle(req); return describePasswordReset(this.#db, req.body.token); });
+      app.post<{ Body: { token: string; password: string } }>('/auth/reset/complete', body({ token: text(200), password: text(200) }, ['token', 'password']), async (req, reply) => {
+        this.#throttle(req);
+        await this.#startSession(reply, await redeemPasswordReset(this.#db, req.body.token, req.body.password));
+        return { ok: true };
+      });
       app.post<{ Body: { email: string; password: string } }>('/auth/login', body({ email: text(255), password: text(200) }, ['email', 'password']), async (req, reply) => {
         this.#throttle(req);
         await this.#startSession(reply, await passwordLogin(this.#db, req.body.email, req.body.password));

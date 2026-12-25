@@ -9,6 +9,7 @@ import type { Access, Principal } from './identity.ts';
 
 const SESSION_MS = 12 * 3_600_000;
 const INVITE_MS = 7 * 86_400_000;
+const RESET_MS = 24 * 3_600_000;
 const EMAIL = /^[^\s@|]{1,64}@[^\s@|]{1,190}$/;
 
 const cleanEmail = (v: string) => { const e = v.trim().toLowerCase(); if (!EMAIL.test(e)) throw badRequest('Enter a valid email address'); return e; };
@@ -35,6 +36,11 @@ export async function sessionPrincipal(db: Db, token: string): Promise<Principal
   return u ? { userId: u.id, subject: u.subject, name: u.name } : null;
 }
 export const endSession = (db: Db, token: string) => db.system((tx) => tx.query('DELETE FROM sessions WHERE token_hash = $1', [sha256(token)]));
+
+/** Signs the account out everywhere except here. */
+export async function endOtherSessions(db: Db, userId: string, keepToken: string): Promise<number> {
+  return (await db.system((tx) => tx.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash', [userId, sha256(keepToken)]))).length;
+}
 
 export async function passwordLogin(db: Db, email: string, password: string): Promise<string> {
   const refused = new AppError(401, 'invalid_login', 'Email or password is not correct');
@@ -193,6 +199,48 @@ export async function acceptInvite(db: Db, token: string, signedIn: (Principal &
   });
   await db.tenant(invite.tenant_id, (tx) => audit(tx, { actor: user!.subject, action: 'member.join', target: invite.email, outcome: 'success', detail: { role: invite.role } }));
   return user!.userId;
+}
+
+/**
+ * A one-time link with which a member chooses a new password. An account can belong to several organizations,
+ * and an admin of one must not gain access to another through it, so those accounts are left to the server's operator.
+ */
+export async function createPasswordReset(db: Db, access: Access, userId: string): Promise<{ token: string; expires_at: string; email: string }> {
+  const token = newSecret('aion_reset');
+  const expires = iso(Date.now() + RESET_MS);
+  const email = await db.system(async (tx) => {
+    const [u] = await tx.query('SELECT u.email, u.password_hash, (SELECT count(DISTINCT m.tenant_id) FROM memberships m WHERE m.user_id = u.id) AS orgs FROM users u WHERE u.id = $1 AND EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.tenant_id = $2)', [userId, access.tenantId]);
+    if (!u) throw notFound('Member');
+    if (!u.password_hash) throw badRequest('This account signs in through your identity provider');
+    if (Number(u.orgs) > 1) throw new AppError(403, 'shared_account', 'This account also belongs to another organization. The person who runs this server can reset its password.');
+    await tx.query('DELETE FROM password_resets WHERE user_id = $1 OR expires_at < now()', [userId]);
+    await tx.query('INSERT INTO password_resets (token_hash, user_id, tenant_id, created_by, expires_at) VALUES ($1,$2,$3,$4,$5)', [sha256(token), userId, access.tenantId, access.principal.subject, expires]);
+    return u.email as string;
+  });
+  await db.tenant(access.tenantId, (tx) => audit(tx, { actor: access.principal.subject, action: 'member.password_reset_link', target: email, outcome: 'success' }));
+  return { token, expires_at: expires, email };
+}
+const badReset = () => new AppError(404, 'invalid_reset', 'This link has expired or was already used');
+export async function describePasswordReset(db: Db, token: string): Promise<{ email: string }> {
+  const [r] = await db.system((tx) => tx.query('SELECT u.email FROM password_resets p JOIN users u ON u.id = p.user_id WHERE p.token_hash = $1 AND p.expires_at > now()', [sha256(token)]));
+  if (!r) throw badReset();
+  return { email: r.email };
+}
+/** Uses the link up, sets the password and ends every session of the account. */
+export async function redeemPasswordReset(db: Db, token: string, password: string): Promise<string> {
+  const { email } = await describePasswordReset(db, token);
+  checkPassword(password, email);
+  const hash = await hashPassword(password);
+  const r = await db.system(async (tx) => {
+    // Joining an organization after the link was made also ends it: the check on who may reset the account no longer holds.
+    const [used] = await tx.query('DELETE FROM password_resets p WHERE p.token_hash = $1 AND p.expires_at > now() AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = p.user_id AND m.tenant_id <> p.tenant_id) RETURNING p.user_id, p.tenant_id', [sha256(token)]);
+    if (!used) throw badReset();
+    await tx.query('UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1', [used.user_id, hash]);
+    await tx.query('DELETE FROM sessions WHERE user_id = $1', [used.user_id]);
+    return used;
+  });
+  await db.tenant(r.tenant_id, (tx) => audit(tx, { actor: `local|${email}`, action: 'member.password_reset', target: email, outcome: 'success' }));
+  return r.user_id;
 }
 
 /** Replaces all of a member's grants. An empty list removes them from the organization. */

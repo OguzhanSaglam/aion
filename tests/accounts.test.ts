@@ -127,9 +127,61 @@ describe('members and invitations', () => {
   });
 });
 
+describe('account recovery', () => {
+  const as = async (c: Client, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => { const r = await app.inject({ method, url: `/api/v1${url}`, headers: { 'x-aion-tenant': 'ornek-a-s', 'x-aion-request': '1' }, cookies: { aion_session: c.cookie }, ...(payload ? { payload } : {}) }); return { status: r.statusCode, body: r.json() as any }; };
+  const member = client();
+  let id: string;
+  beforeAll(async () => {
+    const token = new URL((await as(owner, 'POST', '/settings/invites', { email: 'deniz@example.com', role: 'operator', project_id: null })).body.link).hash.slice(1);
+    await member.call('POST', '/auth/invite/accept', { token, name: 'Deniz', password: 'the first password' });
+    id = (await as(owner, 'GET', '/settings/members')).body.members.find((m: { name: string }) => m.name === 'Deniz').id;
+  });
+  it('lets an admin issue a link that works once, only for its owner, and ends open sessions', async () => {
+    expect((await as(member, 'POST', `/settings/members/${id}/reset-link`)).status).toBe(403);
+    const old = new URL((await as(owner, 'POST', `/settings/members/${id}/reset-link`)).body.link).hash.slice(1);
+    const link = new URL((await as(owner, 'POST', `/settings/members/${id}/reset-link`)).body.link);
+    expect(link.pathname).toBe('/reset');
+    const token = link.hash.slice(1);
+    const c = client();
+    expect((await c.call('POST', '/auth/reset', { token: old })).status).toBe(404);
+    expect((await c.call('POST', '/auth/reset', { token })).body).toEqual({ email: 'deniz@example.com' });
+    expect((await c.call('POST', '/auth/reset/complete', { token, password: 'short' })).status).toBe(400);
+    expect((await c.call('POST', '/auth/reset/complete', { token, password: 'the second password' })).status).toBe(200);
+    expect((await c.call('GET', '/api/v1/me')).body.user.name).toBe('Deniz');
+    expect((await member.call('GET', '/api/v1/me')).status).toBe(401);
+    expect((await client().call('POST', '/auth/reset/complete', { token, password: 'a third password' })).status).toBe(404);
+    expect((await client().call('POST', '/auth/login', { email: 'deniz@example.com', password: 'the first password' })).status).toBe(401);
+    member.cookie = c.cookie;
+  });
+  it('gives no organization a way into an account it shares with another', async () => {
+    const { link } = (await as(owner, 'POST', `/settings/members/${id}/reset-link`)).body;
+    await db.system((tx) => tx.query(`INSERT INTO tenants (id, name) VALUES ('other', 'Other')`));
+    await db.system((tx) => tx.query(`INSERT INTO memberships (tenant_id, user_id, role) VALUES ('other', $1, 'admin')`, [id]));
+    expect((await as(owner, 'POST', `/settings/members/${id}/reset-link`)).body.error.code).toBe('shared_account');
+    expect((await client().call('POST', '/auth/reset/complete', { token: new URL(link).hash.slice(1), password: 'a third password' })).status).toBe(404);
+    expect((await as(owner, 'POST', '/settings/members/00000000-0000-0000-0000-000000000000/reset-link')).status).toBe(404);
+  });
+  it('signs out other devices and keeps this one', async () => {
+    const [a, b] = [client(), client()];
+    for (const c of [a, b]) await c.call('POST', '/auth/login', { email: 'deniz@example.com', password: 'the second password' });
+    expect((await a.call('POST', '/auth/sessions/end-others')).body.ended).toBeGreaterThanOrEqual(1);
+    expect([(await a.call('GET', '/api/v1/me')).status, (await b.call('GET', '/api/v1/me')).status]).toEqual([200, 401]);
+    expect((await client().call('POST', '/auth/sessions/end-others')).status).toBe(401);
+  });
+  it('exports the audit log in order with hashes, to those who may read it', async () => {
+    const get = (c: Client) => app.inject({ method: 'GET', url: '/api/v1/audit/export?tenant=ornek-a-s', cookies: { aion_session: c.cookie } });
+    const r = await get(owner);
+    const lines = r.body.trim().split('\n').map((l) => JSON.parse(l) as { seq: number; hash: string; prev_hash: string; action: string });
+    expect(lines.every((l, i) => l.seq === i + 1 && (i === 0 || l.prev_hash === lines[i - 1]!.hash))).toBe(true);
+    expect(lines.at(-1)!.action).toBe('audit.export');
+    member.cookie = (await (async () => { const c = client(); await c.call('POST', '/auth/login', { email: 'deniz@example.com', password: 'the second password' }); return c; })()).cookie;
+    expect((await get(member)).statusCode).toBe(403);
+  });
+});
+
 it('keeps data and applies migrations once across restarts', async () => {
   const mem = await connect('pglite:');
-  expect(await migrate(mem)).toEqual(['001_init.sql', '002_accounts_connections.sql']);
+  expect(await migrate(mem)).toEqual(['001_init.sql', '002_accounts_connections.sql', '003_custom_rules_password_resets.sql']);
   expect(await migrate(mem)).toEqual([]);
   await mem.close();
 });
