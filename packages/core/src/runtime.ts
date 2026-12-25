@@ -8,56 +8,79 @@ import type { Db } from './db.ts';
 import { evaluateAlerts } from './modules/alerting.ts';
 import type { Narrator } from './modules/investigation.ts';
 import { applySnapshot, markStale } from './modules/inventory.ts';
+import { type ConnectionConfig, loadConnections, type StoredConnection } from './modules/connections.ts';
 import { createNarrator } from './modules/narrator.ts';
 import { markQuietRuns, retryPlacement } from './modules/runs.ts';
+import { deliverNotifications } from './modules/notifications.ts';
+import type { SecretBox } from './secrets.ts';
 import { AppError, iso } from './util.ts';
 
 export interface AdapterInstance { id: string; adapter: InventoryAdapter; simulated: boolean }
 export interface TenantRuntime { metrics: MetricsBackend | null; adapters: AdapterInstance[]; narrator: Narrator | null }
 
-/**
- * Connections come from a file the operator controls, never from the API. That keeps credentials out
- * of the database and means no user, admin included, can point AION at an arbitrary internal address.
- */
+/** Optional file for operators who manage connections as code. It replaces the console settings for that organization. */
 interface FileConfig {
   tenants?: Record<string, {
-    prometheus?: { url: string; bearer_token_file?: string; org_id?: string; simulated?: boolean };
-    kubernetes?: { cluster: string; api_server: string; token_file?: string; cluster_domain?: string; interval_seconds?: number; simulated?: boolean }[];
+    prometheus?: { url: string; bearer_token_file?: string; org_id?: string };
+    kubernetes?: { cluster: string; api_server: string; token_file?: string; cluster_domain?: string }[];
     linux?: { cluster?: string } | false;
     nvidia_gpu?: { cluster: string } | false;
     investigator?: { base_url: string; model: string; api_key_env?: string };
   }>;
 }
 
+/** Builds live clients from file settings and from connections saved in the console. File settings win. */
 export class Runtime {
-  readonly #tenants = new Map<string, TenantRuntime>();
-  set(tenantId: string, r: TenantRuntime) { this.#tenants.set(tenantId, r); }
-  for(tenantId: string): TenantRuntime { return this.#tenants.get(tenantId) ?? { metrics: null, adapters: [], narrator: null }; }
+  readonly #fixed = new Map<string, TenantRuntime>();
+  readonly #built = new Map<string, { version: string; at: number; runtime: TenantRuntime }>();
+  readonly box: SecretBox | null;
+  readonly publicUrl: string;
+  constructor(o: { box?: SecretBox; publicUrl?: string } = {}) { this.box = o.box ?? null; this.publicUrl = o.publicUrl ?? 'http://localhost:8080'; }
+  set(tenantId: string, r: TenantRuntime) { this.#fixed.set(tenantId, r); }
+  isFileManaged(tenantId: string) { return this.#fixed.has(tenantId); }
 
-  static fromFile(path: string | undefined): Runtime {
-    const rt = new Runtime();
-    if (!path) return rt;
+  async for(db: Db, tenantId: string, maxAgeMs = 5000): Promise<TenantRuntime> {
+    const fixed = this.#fixed.get(tenantId);
+    if (fixed) return fixed;
+    const cached = this.#built.get(tenantId);
+    if (cached && Date.now() - cached.at < maxAgeMs) return cached.runtime;
+    if (!this.box) return { metrics: null, adapters: [], narrator: null };
+    const { version, list } = await loadConnections(db, tenantId, this.box);
+    const runtime = cached?.version === version ? cached.runtime : build(list);
+    this.#built.set(tenantId, { version, at: Date.now(), runtime });
+    return runtime;
+  }
+
+  loadFile(path: string | undefined): this {
+    if (!path) return this;
     const config = JSON.parse(readFileSync(path, 'utf8')) as FileConfig;
     for (const [tenant, c] of Object.entries(config.tenants ?? {})) {
+      const read = (f: string | undefined) => (f ? async () => (await readFile(f, 'utf8')).trim() : undefined);
       const adapters: AdapterInstance[] = [];
       let metrics: MetricsBackend | null = null;
-      if (c.prometheus) {
-        const p = c.prometheus;
-        metrics = new PrometheusClient({ url: p.url, ...(p.org_id ? { orgId: p.org_id } : {}), ...(p.simulated ? { simulated: true, source: 'prometheus (simulated)' } : {}), ...(p.bearer_token_file ? { bearerToken: readFileSync(p.bearer_token_file, 'utf8').trim() } : {}) });
-      }
-      for (const k of c.kubernetes ?? []) {
-        const file = k.token_file;
-        adapters.push({ id: `kubernetes:${k.cluster}`, simulated: k.simulated ?? false, adapter: new KubernetesAdapter({
-          cluster: k.cluster, apiServer: k.api_server, ...(k.cluster_domain ? { clusterDomain: k.cluster_domain } : {}), ...(k.interval_seconds ? { intervalSeconds: k.interval_seconds } : {}),
-          ...(file ? { token: async () => (await readFile(file, 'utf8')).trim() } : {}) }) });
-      }
-      if (metrics && c.linux) adapters.push({ id: 'linux', simulated: metrics.simulated, adapter: new LinuxAdapter(metrics, c.linux.cluster ? { cluster: c.linux.cluster } : {}) });
-      if (metrics && c.nvidia_gpu) adapters.push({ id: 'nvidia-dcgm', simulated: metrics.simulated, adapter: new DcgmGpuAdapter(metrics, { cluster: c.nvidia_gpu.cluster }) });
+      if (c.prometheus) metrics = new PrometheusClient({ url: c.prometheus.url, ...(c.prometheus.org_id ? { orgId: c.prometheus.org_id } : {}), ...(c.prometheus.bearer_token_file ? { bearerToken: readFileSync(c.prometheus.bearer_token_file, 'utf8').trim() } : {}) });
+      for (const k of c.kubernetes ?? []) adapters.push(kubernetes({ cluster: k.cluster, url: k.api_server, ...(k.cluster_domain ? { cluster_domain: k.cluster_domain } : {}) }, read(k.token_file)));
+      if (metrics && c.linux) adapters.push(linux(metrics, c.linux.cluster));
+      if (metrics && c.nvidia_gpu) adapters.push(gpu(metrics, c.nvidia_gpu.cluster));
       const key = c.investigator?.api_key_env ? process.env[c.investigator.api_key_env] : undefined;
-      rt.set(tenant, { metrics, adapters, narrator: c.investigator ? createNarrator({ baseUrl: c.investigator.base_url, model: c.investigator.model, ...(key ? { apiKey: key } : {}) }) : null });
+      this.set(tenant, { metrics, adapters, narrator: c.investigator ? createNarrator({ baseUrl: c.investigator.base_url, model: c.investigator.model, ...(key ? { apiKey: key } : {}) }) : null });
     }
-    return rt;
+    return this;
   }
+}
+
+const kubernetes = (c: ConnectionConfig, token: (() => Promise<string>) | undefined): AdapterInstance => ({ id: `kubernetes:${c.cluster}`, simulated: false, adapter: new KubernetesAdapter({ cluster: c.cluster!, apiServer: c.url, ...(c.cluster_domain ? { clusterDomain: c.cluster_domain } : {}), ...(token ? { token } : {}) }) });
+const linux = (m: MetricsBackend, cluster: string | undefined): AdapterInstance => ({ id: 'linux', simulated: false, adapter: new LinuxAdapter(m, cluster ? { cluster } : {}) });
+const gpu = (m: MetricsBackend, cluster: string): AdapterInstance => ({ id: 'nvidia-dcgm', simulated: false, adapter: new DcgmGpuAdapter(m, { cluster }) });
+
+function build(list: StoredConnection[]): TenantRuntime {
+  const p = list.find((c) => c.type === 'prometheus');
+  const unusable = (problem: string): MetricsBackend => { const fail = async () => { throw new Error(problem); }; return { source: 'prometheus', simulated: false, queryRange: fail, queryInstant: fail }; };
+  const metrics = p?.problem ? unusable(p.problem) : p ? new PrometheusClient({ url: p.config.url, ...(p.config.org_id ? { orgId: p.config.org_id } : {}), ...(p.token ? { bearerToken: p.token } : {}) }) : null;
+  const adapters = list.filter((c) => c.type === 'kubernetes').map((c) => kubernetes(c.config, c.problem ? async () => { throw new Error(c.problem); } : c.token ? async () => c.token! : undefined));
+  if (metrics && p!.config.linux) adapters.push(linux(metrics, p!.config.cluster));
+  if (metrics && p!.config.nvidia_gpu) adapters.push(gpu(metrics, p!.config.cluster!));
+  return { metrics, adapters, narrator: null };
 }
 
 /** Collects from one source. A failure is recorded and shown; it never stops the other sources. */
@@ -121,6 +144,7 @@ export async function applyRetention(db: Db, now = new Date()): Promise<void> {
       await tx.query('DELETE FROM outbox WHERE tenant_id = $1 AND at < $2', [t.id, iso(+now - 86_400_000)]);
       await tx.query('DELETE FROM ingest_stats WHERE tenant_id = $1 AND minute < $2', [t.id, iso(+now - 30 * 86_400_000)]);
       await tx.query('DELETE FROM dead_letters WHERE tenant_id = $1 AND at < $2', [t.id, iso(+now - 30 * 86_400_000)]);
+      await tx.query(`DELETE FROM notification_deliveries WHERE tenant_id = $1 AND created_at < $2 AND state <> 'pending'`, [t.id, iso(+now - 30 * 86_400_000)]);
     });
   }
 }
@@ -135,7 +159,8 @@ export async function workerLoop(db: Db, rt: Runtime, signal: AbortSignal, log: 
       const claimed = await claimLease(db);
       if (claimed) {
         for (const { id } of await db.system((tx) => tx.query<{ id: string }>('SELECT id FROM tenants ORDER BY id'))) {
-          try { await tick(db, id, rt.for(id), state); } catch (e) { log('error', 'worker cycle failed', { tenant: id, error: (e as Error).message }); }
+          try { await tick(db, id, await rt.for(db, id, 0), state);
+            if (rt.box) await deliverNotifications(db, id, { box: rt.box, publicUrl: rt.publicUrl }); } catch (e) { log('error', 'worker cycle failed', { tenant: id, error: (e as Error).message }); }
         }
         if (Date.now() - retentionAt > 3_600_000) { await applyRetention(db); retentionAt = Date.now(); }
       }

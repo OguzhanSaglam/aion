@@ -3,14 +3,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, Runtime, workerLoop } from '@aion/core';
 import { toOtlpLogs, toOtlpTraces, traffic } from '@aion/simulator';
-import { loadConfig } from './config.ts';
+import { loadConfig } from '../../apps/api/src/config.ts';
 import { replay, setupDemo } from './seed.ts';
-import { buildServer } from './server.ts';
+import { buildServer } from '../../apps/api/src/server.ts';
 
 const env = { AION_DATABASE_URL: 'pglite:', AION_AUTH_MODE: 'dev', AION_LOG_LEVEL: 'warn', ...process.env };
 process.env.AION_LOG_LEVEL = env.AION_LOG_LEVEL;
 const config = loadConfig(env);
-config.webDir ??= join(dirname(fileURLToPath(import.meta.url)), '../../web/dist');
+config.webDir ??= join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/dist');
 const db = await connect(config.databaseUrl);
 const runtime = new Runtime();
 const started = Date.now();

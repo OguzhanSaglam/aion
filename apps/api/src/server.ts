@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import { AppError, type Db, RateLimiter, type Runtime } from '@aion/core';
+import { AppError, type Db, RateLimiter, type Runtime, SecretBox } from '@aion/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Auth } from './auth.ts';
 import type { Config } from './config.ts';
@@ -12,7 +12,7 @@ import { observe } from './telemetry.ts';
 export async function buildServer(o: { db: Db; config: Config; runtime: Runtime; logger?: boolean; limiter?: RateLimiter }): Promise<FastifyInstance> {
   const { db, config, runtime } = o;
   const app = Fastify({
-    bodyLimit: 256 * 1024, trustProxy: false,
+    bodyLimit: 256 * 1024, trustProxy: config.trustProxy ?? false,
     logger: o.logger === false ? false : { level: process.env.AION_LOG_LEVEL ?? 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] },
   });
   await app.register(cookie);
@@ -36,13 +36,13 @@ export async function buildServer(o: { db: Db; config: Config; runtime: Runtime;
     return reply.code(500).send({ error: { code: 'internal', message: 'Something went wrong on the server. The details are in its log.' } });
   });
 
-  const auth = new Auth(db, config);
+  const box = runtime.box ?? new SecretBox(config.secretKey);
+  const auth = new Auth(db, config, box);
   app.get('/healthz', async () => ({ status: 'ok' }));
   app.get('/readyz', async (_req, reply) => { try { await db.system((tx) => tx.query('SELECT 1')); return { status: 'ready' }; } catch { return reply.code(503).send({ status: 'database unavailable' }); } });
-  app.get('/auth/mode', async () => ({ mode: config.authMode }));
   auth.routes(app);
   await app.register(otlpRoutes, { db, limiter: o.limiter ?? new RateLimiter() });
-  await app.register(apiRoutes, { prefix: '/api/v1', db, auth, runtime, authMode: config.authMode });
+  await app.register(apiRoutes, { prefix: '/api/v1', db, auth, runtime, box, publicUrl: config.publicUrl, authMode: config.authMode });
 
   if (config.webDir && existsSync(config.webDir)) {
     await app.register(fastifyStatic, { root: config.webDir, wildcard: false, setHeaders: (res, path) => { res.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); } });

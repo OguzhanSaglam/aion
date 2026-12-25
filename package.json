@@ -17,8 +17,8 @@
     "apps/*"
   ],
   "scripts": {
-    "demo": "npm run build -w @aion/web && node apps/api/src/demo.ts",
-    "demo:api": "node apps/api/src/demo.ts",
+    "start": "node apps/api/src/main.ts",
+    "simulate": "node tests/demo/run.ts",
     "dev:web": "npm run dev -w @aion/web",
     "start:api": "node apps/api/src/main.ts",
     "start:worker": "node apps/worker/src/main.ts",

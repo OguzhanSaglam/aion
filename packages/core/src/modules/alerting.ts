@@ -5,6 +5,7 @@ import type { Access } from './identity.ts';
 import { audit } from './audit.ts';
 import { walk } from './correlation.ts';
 import { listChanges, type ProjectScope, toEntity } from './inventory.ts';
+import { queueNotifications } from './notifications.ts';
 import { formatValue, metricDefinition, pooled, runMetric, selectorFor } from './metrics.ts';
 
 export type RuleCondition =
@@ -29,6 +30,22 @@ export async function seedRules(tx: TenantTx): Promise<void> {
     await tx.query('INSERT INTO alert_rules (id, tenant_id, name, description, severity, condition, for_seconds, enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING',
       [r.id, tx.tenantId, r.name, r.description, r.severity, JSON.stringify(r.condition), r.for_seconds, r.enabled]);
   }
+}
+/** Only the numbers are editable. What a rule looks at is fixed, so a change cannot turn it into something else. */
+export async function updateRule(tx: TenantTx, access: Access, id: string, change: { enabled?: boolean; for_seconds?: number; threshold?: number; severity?: Severity }): Promise<AlertRule> {
+  const rule = (await listRules(tx)).find((r) => r.id === id);
+  if (!rule) throw notFound('Alert rule');
+  const c = { ...rule.condition };
+  if (change.threshold !== undefined) {
+    if (c.type === 'metric') c.threshold = change.threshold;
+    else if (c.type === 'run_failure_rate') c.threshold_percent = change.threshold;
+    else if (c.type === 'run_latency') c.factor = change.threshold;
+    else throw new AppError(400, 'bad_request', 'This rule has no threshold');
+    if (!(change.threshold > 0) || (c.type === 'run_latency' && change.threshold < 1.1) || (c.type === 'run_failure_rate' && change.threshold > 100)) throw new AppError(400, 'bad_request', 'The threshold is out of range');
+  }
+  await tx.query('UPDATE alert_rules SET condition = $3, enabled = $4, for_seconds = $5, severity = $6 WHERE tenant_id = $1 AND id = $2', [tx.tenantId, id, JSON.stringify(c), change.enabled ?? rule.enabled, change.for_seconds ?? rule.for_seconds, change.severity ?? rule.severity]);
+  await audit(tx, { actor: access.principal.subject, action: 'alert_rule.update', target: id, outcome: 'success', detail: { ...change } });
+  return (await listRules(tx)).find((r) => r.id === id)!;
 }
 export const listRules = (tx: TenantTx) => tx.query<AlertRule>('SELECT id, name, description, severity, condition, for_seconds, enabled FROM alert_rules WHERE tenant_id = $1 ORDER BY name', [tx.tenantId]);
 
@@ -124,11 +141,11 @@ async function findRelatedIncident(tx: TenantTx, o: Outcome, now: Date): Promise
 const event = (tx: TenantTx, incidentId: string, at: Date, type: string, message: string, actor: string | null = null, link: string | null = null) =>
   tx.query('INSERT INTO incident_events (tenant_id, incident_id, at, type, message, actor, link) VALUES ($1,$2,$3,$4,$5,$6,$7)', [tx.tenantId, incidentId, iso(at), type, message, actor, link]);
 
-async function refreshIncident(tx: TenantTx, id: string, now: Date): Promise<void> {
+async function refreshIncident(tx: TenantTx, id: string, now: Date, isNew: boolean): Promise<void> {
   const alerts = await tx.query(`SELECT a.*, e.kind FROM alerts a JOIN entities e ON e.id = a.entity_id WHERE a.tenant_id = $1 AND a.incident_id = $2`, [tx.tenantId, id]);
   const lead = [...alerts].sort((a, b) => (DEPTH[a.kind as EntityKind] ?? 4) - (DEPTH[b.kind as EntityKind] ?? 4) || SEVERITY[a.severity as Severity] - SEVERITY[b.severity as Severity] || +a.started_at - +b.started_at)[0]!;
   const severity = [...alerts].sort((a, b) => SEVERITY[a.severity as Severity] - SEVERITY[b.severity as Severity])[0]!.severity;
-  const [inc] = await tx.query('SELECT state FROM incidents WHERE id = $1 AND tenant_id = $2', [id, tx.tenantId]);
+  const [inc] = await tx.query('SELECT state, severity FROM incidents WHERE id = $1 AND tenant_id = $2', [id, tx.tenantId]);
   const firing = alerts.some((a) => a.state === 'firing');
   let state = inc!.state as IncidentState;
   if (!firing && (state === 'open' || state === 'acknowledged')) {
@@ -142,6 +159,9 @@ async function refreshIncident(tx: TenantTx, id: string, now: Date): Promise<voi
   await tx.query(
     `UPDATE incidents SET title = $3, severity = $4, primary_entity_id = $5, started_at = $6, updated_at = $7, state = $8, mitigated_at = CASE WHEN $8 = 'mitigated' THEN coalesce(mitigated_at, $7) ELSE NULL END WHERE tenant_id = $1 AND id = $2`,
     [tx.tenantId, id, `${lead.rule_name}: ${name}`, severity, lead.entity_id, iso(Math.min(...alerts.map((a) => +a.started_at))), iso(now), state]);
+  const was = inc!.state as IncidentState;
+  const news = isNew ? 'incident.opened' : state !== was ? (state === 'mitigated' ? 'incident.mitigated' : 'incident.reopened') : SEVERITY[severity as Severity] < SEVERITY[inc!.severity as Severity] ? 'incident.escalated' : null;
+  if (news) await queueNotifications(tx, id, news, now);
 }
 
 export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsBackend | null, now = new Date()): Promise<{ fired: number; resolved: number }> {
@@ -156,6 +176,7 @@ export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsB
     const touched = new Set<string>();
     let fired = 0;
     let resolved = 0;
+    const created = new Set<string>();
     const evaluated = new Set<string>();
     for (const o of outcomes) {
       const key = `${o.rule.id}|${o.entityId}`;
@@ -175,6 +196,7 @@ export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsB
       let incident = await findRelatedIncident(tx, o, now);
       if (!incident) {
         incident = newId('inc');
+        created.add(incident);
         const [n] = await tx.query('SELECT coalesce(max(number), 0) + 1 AS n FROM incidents WHERE tenant_id = $1', [tenantId]);
         await tx.query(`INSERT INTO incidents (id, tenant_id, number, title, severity, state, primary_entity_id, started_at, updated_at) VALUES ($1,$2,$3,$4,$5,'open',$6,$7,$8)`,
           [incident, tenantId, n!.n, `${o.rule.name}: ${o.entityName}`, o.rule.severity, o.entityId, iso(o.since), iso(now)]);
@@ -195,7 +217,7 @@ export async function evaluateAlerts(db: Db, tenantId: string, backend: MetricsB
       await tx.query(`UPDATE alerts SET state = 'resolved', resolved_at = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, a.id, iso(now)]);
       if (a.incident_id) { await event(tx, a.incident_id, now, 'alert_resolved', `${a.rule_name} ended: ${e.name} no longer exists`); touched.add(a.incident_id); }
     }
-    for (const id of touched) await refreshIncident(tx, id, now);
+    for (const id of touched) await refreshIncident(tx, id, now, created.has(id));
     if (touched.size) await tx.query("INSERT INTO outbox (tenant_id, topic) VALUES ($1, 'incidents')", [tenantId]);
     return { fired, resolved };
   });
@@ -244,6 +266,7 @@ export async function setIncidentState(tx: TenantTx, access: Access, id: string,
   if (!TRANSITIONS[i.state].includes(to)) throw new AppError(409, 'invalid_transition', `An incident cannot go from ${i.state} to ${to}`);
   await tx.query(`UPDATE incidents SET state = $3, updated_at = $4, resolved_at = CASE WHEN $3 = 'resolved' THEN $4::timestamptz END WHERE tenant_id = $1 AND id = $2`, [tx.tenantId, id, to, iso(now)]);
   await event(tx, id, now, 'state', `${to === 'resolved' ? 'Resolved' : 'Acknowledged'}${note ? `: ${note}` : ''}`, access.principal.name);
+  if (to === 'resolved') await queueNotifications(tx, id, 'incident.resolved', now);
   await audit(tx, { actor: access.principal.subject, action: `incident.${to}`, target: id, outcome: 'success', detail: { from: i.state, note }, at: now });
   return getIncident(tx, id, access.projects('incidents:read'));
 }

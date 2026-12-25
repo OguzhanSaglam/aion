@@ -5,6 +5,7 @@ import {
   type Access, type ActionInput, adapterHealth, AppError, audit, badRequest, checkWindow, clamp, type Db, decideAction, entityMetrics, getEntities, getEntity, getIncident, getInvestigation, getRunDetail, getRunRow, graphQuery,
   incidentAlerts, incidentTimeline, incidentWindow, ingestionHealth, investigate, issueToken, listActionRequests, listAgents, listAudit, listChanges, listEntities, listIncidents, listInvestigations, listPolicies, listRules, listRuns, listTenants,
   loadAccess, loadEdges, notFound, overview, type Principal, requestAction, type Runtime, setIncidentState, setPolicyEnabled, setReadOnly, syncByIdNow, type TenantTx, topology, verifyAudit, type Window,
+  type ConnectionConfig, createChannel, createEnvironment, createInvite, createProject, deleteChannel, deleteConnection, deliverNotifications, listChannels, listConnections, listMembers, queueTest, revokeInvite, saveConnection, type SecretBox, setMemberGrants, updateRule,
 } from '@aion/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.ts';
@@ -22,8 +23,8 @@ const intOf = (v: string | undefined, fallback: number, lo: number, hi: number) 
 const note = { type: ['string', 'null'], maxLength: 1000 } as const;
 const body = (properties: Record<string, unknown>, required: string[]) => ({ schema: { body: { type: 'object', properties, required, additionalProperties: false } } });
 
-export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; runtime: Runtime; authMode: string }): Promise<void> {
-  const { db, auth, runtime } = o;
+export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; runtime: Runtime; box: SecretBox; publicUrl: string; authMode: string }): Promise<void> {
+  const { db, auth, runtime, box } = o;
   app.decorateRequest('principal', null as unknown as Principal);
   app.addHook('onRequest', async (req) => { (req as unknown as { principal: Principal }).principal = await auth.authenticate(req); });
   const principal = (req: FastifyRequest) => (req as unknown as { principal: Principal }).principal;
@@ -55,11 +56,11 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const scope = a.projects('telemetry:read');
     const projects = await tx.query('SELECT id, name FROM projects WHERE tenant_id = $1 AND ($2::text[] IS NULL OR id = ANY($2)) ORDER BY name', [a.tenantId, scope]);
     const environments = await tx.query('SELECT id, name, project_id FROM environments WHERE tenant_id = $1 AND ($2::text[] IS NULL OR project_id = ANY($2)) ORDER BY project_id, name', [a.tenantId, scope]);
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     return { tenant: t, projects, environments, permissions: a.permissions, roles: a.grants, simulated: Boolean(rt.metrics?.simulated) || rt.adapters.some((x) => x.simulated), semconv: SEMCONV_BASELINE, server_time: new Date().toISOString() };
   });
 
-  app.get('/overview', async (req) => { const a = await access(req, 'telemetry:read'); return overview(db, a.tenantId, runtime.for(a.tenantId).metrics, windowOf(query(req)), a.projects('telemetry:read')); });
+  app.get('/overview', async (req) => { const a = await access(req, 'telemetry:read'); return overview(db, a.tenantId, (await runtime.for(db, a.tenantId)).metrics, windowOf(query(req)), a.projects('telemetry:read')); });
   read('/topology', 'telemetry:read', ({ tx, q, projects }) => topology(tx, windowOf(q), projects));
 
   // Agent plane
@@ -97,7 +98,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
       return { w: { from: new Date(+run.from - pad), to: new Date(Math.min(Date.now(), +run.to + pad)) }, targets: g.nodes.filter((n) => own.has(n.id) || n.kind === 'inference_server' || n.kind === 'gpu_device') };
     });
     const KEYS: Partial<Record<EntityKind, string[]>> = { pod: ['cpu', 'memory'], node: ['cpu', 'memory'], inference_server: ['queue_depth'], gpu_device: ['gpu_utilization', 'gpu_memory'] };
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     const series = await Promise.all(targets.slice(0, 10).map(async (e) => (await entityMetrics(db, a.tenantId, rt.metrics, e, KEYS[e.kind]!, w)).map((s) => ({ ...s, entity_name: e.name, entity_kind: e.kind }))));
     return { window: w, series: series.flat() };
   });
@@ -123,7 +124,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const a = await access(req, 'telemetry:read');
     const e = await db.tenant(a.tenantId, (tx) => getEntity(tx, params(req).id!, a.projects('telemetry:read')));
     const w = windowOf(query(req));
-    return { window: w, series: await entityMetrics(db, a.tenantId, runtime.for(a.tenantId).metrics, e, query(req).keys?.split(',') ?? null, w) };
+    return { window: w, series: await entityMetrics(db, a.tenantId, (await runtime.for(db, a.tenantId)).metrics, e, query(req).keys?.split(',') ?? null, w) };
   });
 
   const impact = async (tx: TenantTx, id: string, w: Window, projects: string[] | null) => {
@@ -152,7 +153,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
   app.get('/gpus', async (req) => {
     const a = await access(req, 'telemetry:read');
     const w = windowOf(query(req));
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     const list = await db.tenant(a.tenantId, async (tx) => {
       const { items } = await listEntities(tx, { kinds: ['gpu_device'], projects: a.projects('telemetry:read'), limit: 500, offset: 0 });
       const edges = await loadEdges(tx, items.map((g) => g.id), { from: +w.from, to: +w.to }, a.projects('telemetry:read'));
@@ -169,7 +170,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const a = await access(req, 'telemetry:read');
     const projects = a.projects('telemetry:read');
     const w = windowOf(query(req));
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     const list = await db.tenant(a.tenantId, async (tx) => {
       const { items } = await listEntities(tx, { kinds: ['model_endpoint'], projects, limit: 200, offset: 0 });
       const stats = await tx.query(
@@ -211,7 +212,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
   });
   app.post<{ Body: { subject_type: 'incident' | 'run'; subject_id: string } }>('/investigations', body({ subject_type: { enum: ['incident', 'run'] }, subject_id: { type: 'string', minLength: 1, maxLength: 200 } }, ['subject_type', 'subject_id']), async (req, reply) => {
     const a = await access(req, 'investigations:run');
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     const t0 = performance.now();
     const r = await investigate(db, a, { type: req.body.subject_type, id: req.body.subject_id, backend: rt.metrics, narrator: rt.narrator });
     observe('aion_investigation_duration_seconds', { engine: rt.narrator ? 'model' : 'rules' }, (performance.now() - t0) / 1000);
@@ -250,7 +251,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
 
   // Integrations
   read('/integrations', 'telemetry:read', async ({ a, tx }) => {
-    const rt = runtime.for(a.tenantId);
+    const rt = (await runtime.for(db, a.tenantId));
     const status = new Map((await adapterHealth(tx)).map((s) => [s.id, s]));
     return { ingestion: await ingestionHealth(tx, new Date()), items: [
       { id: 'opentelemetry', manifest: otlpManifest, configured: true, simulated: false, manageable: false, status: null },
@@ -261,7 +262,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
   app.post<{ Params: { id: string } }>('/integrations/:id/sync', async (req) => {
     const a = await access(req, 'integrations:manage');
     a.require('integrations:manage', null);
-    const ok = await syncByIdNow(db, a.tenantId, runtime.for(a.tenantId), req.params.id);
+    const ok = await syncByIdNow(db, a.tenantId, (await runtime.for(db, a.tenantId)), req.params.id);
     await db.tenant(a.tenantId, (tx) => audit(tx, { actor: a.principal.subject, action: 'integration.sync', target: req.params.id, outcome: ok ? 'success' : 'failure' }));
     return { ok };
   });
@@ -282,6 +283,83 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const [env] = await db.tenant(a.tenantId, (tx) => tx.query('SELECT 1 FROM environments WHERE tenant_id = $1 AND id = $2 AND project_id = $3', [a.tenantId, req.body.environment_id, req.body.project_id]));
     if (!env) throw notFound('Environment');
     return reply.code(201).send({ token: await issueToken(db, { tenantId: a.tenantId, projectId: req.body.project_id, environmentId: req.body.environment_id }, req.body.name, a.principal.subject) });
+  });
+
+  // Organization settings. Everything here needs a tenant-wide admin.
+  const manage = async (req: FastifyRequest) => { const a = await access(req, 'settings:write'); a.require('settings:write', null); return a; };
+  const str = (maxLength: number, minLength = 1) => ({ type: 'string', minLength, maxLength }) as const;
+  const orNull = (maxLength: number) => ({ type: ['string', 'null'], maxLength }) as const;
+  app.patch<{ Body: { name?: string; span_retention_days?: number; entity_retention_days?: number } }>('/settings/organization', body({ name: str(100), span_retention_days: { type: 'integer', minimum: 1, maximum: 365 }, entity_retention_days: { type: 'integer', minimum: 1, maximum: 730 } }, []), async (req) => {
+    const a = await manage(req);
+    return db.tenant(a.tenantId, async (tx) => {
+      const b = req.body;
+      await tx.query('UPDATE tenants SET name = coalesce($2, name), span_retention_days = coalesce($3, span_retention_days), entity_retention_days = coalesce($4, entity_retention_days) WHERE id = $1', [a.tenantId, b.name ?? null, b.span_retention_days ?? null, b.entity_retention_days ?? null]);
+      await audit(tx, { actor: a.principal.subject, action: 'organization.update', target: a.tenantId, outcome: 'success', detail: { ...b } });
+      return { ok: true };
+    });
+  });
+  app.get('/settings/pricing', async (req) => { const a = await access(req, 'policies:read'); return (await db.tenant(a.tenantId, (tx) => tx.query('SELECT pricing FROM tenants WHERE id = $1', [a.tenantId])))[0]!.pricing; });
+  app.put<{ Body: Record<string, unknown> }>('/settings/pricing', { schema: { body: { type: 'object', maxProperties: 200, additionalProperties: { type: 'object', properties: { input_per_million: { type: 'number', minimum: 0 }, output_per_million: { type: 'number', minimum: 0 }, currency: { type: 'string', pattern: '^[A-Z]{3}$' } }, required: ['input_per_million', 'output_per_million', 'currency'], additionalProperties: false } } } }, async (req) => {
+    const a = await manage(req);
+    return db.tenant(a.tenantId, async (tx) => {
+      await tx.query('UPDATE tenants SET pricing = $2 WHERE id = $1', [a.tenantId, JSON.stringify(req.body)]);
+      await audit(tx, { actor: a.principal.subject, action: 'pricing.update', target: a.tenantId, outcome: 'success', detail: { models: Object.keys(req.body) } });
+      return { ok: true };
+    });
+  });
+  app.post<{ Body: { name: string; environment: string } }>('/settings/projects', body({ name: str(100), environment: str(100) }, ['name', 'environment']), async (req, reply) => { const a = await manage(req); return reply.code(201).send(await db.tenant(a.tenantId, (tx) => createProject(tx, a, req.body.name, req.body.environment))); });
+  app.post<{ Params: { id: string }; Body: { name: string } }>('/settings/projects/:id/environments', body({ name: str(100) }, ['name']), async (req, reply) => { const a = await manage(req); return reply.code(201).send(await db.tenant(a.tenantId, (tx) => createEnvironment(tx, a, req.params.id, req.body.name))); });
+  app.get('/settings/members', async (req) => listMembers(db, (await manage(req)).tenantId));
+  app.put<{ Params: { id: string }; Body: { grants: { role: string; project_id: string | null }[] } }>('/settings/members/:id', body({ grants: { type: 'array', maxItems: 50, items: { type: 'object', properties: { role: str(20), project_id: orNull(60) }, required: ['role', 'project_id'], additionalProperties: false } } }, ['grants']), async (req) => {
+    const a = await manage(req);
+    if (!/^[0-9a-f-]{36}$/.test(req.params.id)) throw notFound('Member');
+    await setMemberGrants(db, a, req.params.id, req.body.grants);
+    return { ok: true };
+  });
+  app.post<{ Body: { email: string; role: string; project_id: string | null } }>('/settings/invites', body({ email: str(255), role: str(20), project_id: orNull(60) }, ['email', 'role', 'project_id']), async (req, reply) => {
+    const a = await manage(req);
+    const i = await db.tenant(a.tenantId, (tx) => createInvite(tx, a, req.body));
+    // After "#", so browsers never send the token to a server or a proxy log.
+    return reply.code(201).send({ id: i.id, expires_at: i.expires_at, link: `${o.publicUrl}/invite#${i.token}` });
+  });
+  app.delete<{ Params: { id: string } }>('/settings/invites/:id', async (req) => { const a = await manage(req); await db.tenant(a.tenantId, (tx) => revokeInvite(tx, a, req.params.id)); return { ok: true }; });
+
+  app.get('/connections', async (req) => { const a = await access(req, 'integrations:manage'); a.require('integrations:manage', null); return { managed_by_file: runtime.isFileManaged(a.tenantId), items: await db.tenant(a.tenantId, listConnections) }; });
+  app.put<{ Body: { type: 'prometheus' | 'kubernetes'; config: ConnectionConfig; token?: string | null } }>('/connections', body({ type: { enum: ['prometheus', 'kubernetes'] }, token: orNull(8000), config: { type: 'object', properties: { url: str(500), cluster: str(63), org_id: str(200), cluster_domain: str(200), linux: { type: 'boolean' }, nvidia_gpu: { type: 'boolean' } }, required: ['url'], additionalProperties: false } }, ['type', 'config']), async (req) => {
+    const a = await access(req, 'integrations:manage');
+    a.require('integrations:manage', null);
+    if (runtime.isFileManaged(a.tenantId)) throw new AppError(409, 'managed_by_file', 'Connections for this organization are managed in a configuration file on the server');
+    const { id } = await saveConnection(db, a, box, req.body);
+    const rt = await runtime.for(db, a.tenantId, 0);
+    // Try it right away, so a wrong address or token shows up now and not in the next worker cycle.
+    let error: string | null = null;
+    if (req.body.type === 'prometheus') { try { await rt.metrics!.queryInstant('vector(1)', new Date()); } catch (e) { error = (e as Error).message; } }
+    for (const x of rt.adapters.filter((y) => (req.body.type === 'kubernetes' ? y.id === id : !error && !y.id.startsWith('kubernetes:')))) {
+      if (!(await syncByIdNow(db, a.tenantId, rt, x.id))) error ??= (await db.tenant(a.tenantId, adapterHealth)).find((s) => s.id === x.id)?.last_error ?? 'The first collection failed';
+    }
+    return { id, ok: !error, error };
+  });
+  app.delete<{ Params: { id: string } }>('/connections/:id', async (req) => { const a = await access(req, 'integrations:manage'); a.require('integrations:manage', null); await db.tenant(a.tenantId, (tx) => deleteConnection(tx, a, req.params.id)); await runtime.for(db, a.tenantId, 0); return { ok: true }; });
+
+  app.get('/channels', async (req) => db.tenant((await manage(req)).tenantId, listChannels));
+  app.post<{ Body: { type: 'slack' | 'webhook'; name: string; url: string; min_severity: 'critical' | 'warning' | 'info' } }>('/channels', body({ type: { enum: ['slack', 'webhook'] }, name: str(80), url: str(1000), min_severity: { enum: ['critical', 'warning', 'info'] } }, ['type', 'name', 'url', 'min_severity']), async (req, reply) => reply.code(201).send(await createChannel(db, await manage(req), box, req.body)));
+  app.delete<{ Params: { id: string } }>('/channels/:id', async (req) => { const a = await manage(req); await db.tenant(a.tenantId, (tx) => deleteChannel(tx, a, req.params.id)); return { ok: true }; });
+  app.post<{ Params: { id: string } }>('/channels/:id/test', async (req) => {
+    const a = await manage(req);
+    await db.tenant(a.tenantId, (tx) => queueTest(tx, req.params.id));
+    await deliverNotifications(db, a.tenantId, { box, publicUrl: o.publicUrl });
+    const c = (await db.tenant(a.tenantId, listChannels)).find((x) => x.id === req.params.id);
+    return c!.last_delivery;
+  });
+  app.patch<{ Params: { id: string }; Body: { enabled?: boolean; for_seconds?: number; threshold?: number; severity?: 'critical' | 'warning' | 'info' } }>('/alert-rules/:id', body({ enabled: { type: 'boolean' }, for_seconds: { type: 'integer', minimum: 0, maximum: 3600 }, threshold: { type: 'number', exclusiveMinimum: 0, maximum: 1e9 }, severity: { enum: ['critical', 'warning', 'info'] } }, []), async (req) => { const a = await manage(req); return db.tenant(a.tenantId, (tx) => updateRule(tx, a, req.params.id, req.body)); });
+  app.delete<{ Params: { id: string } }>('/ingest-tokens/:id', async (req) => {
+    const a = await access(req, 'integrations:manage');
+    const [t] = /^[0-9a-f-]{36}$/.test(req.params.id) ? await db.tenant(a.tenantId, (tx) => tx.query('SELECT project_id FROM ingest_tokens WHERE tenant_id = $1 AND id = $2', [a.tenantId, req.params.id])) : [];
+    if (!t) throw notFound('Token');
+    a.require('integrations:manage', t.project_id);
+    await db.system((tx) => tx.query('UPDATE ingest_tokens SET revoked_at = now() WHERE tenant_id = $1 AND id = $2 AND revoked_at IS NULL', [a.tenantId, req.params.id]));
+    await db.tenant(a.tenantId, (tx) => audit(tx, { actor: a.principal.subject, action: 'ingest_token.revoke', target: req.params.id, outcome: 'success' }));
+    return { ok: true };
   });
 
   // Audit

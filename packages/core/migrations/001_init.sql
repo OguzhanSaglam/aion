@@ -251,4 +251,7 @@ ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON tenants TO aion_app USING (id = current_setting('aion.tenant_id', true));
 GRANT SELECT ON tenants TO aion_app;
 GRANT UPDATE (read_only_mode, span_retention_days, entity_retention_days, pricing) ON tenants TO aion_app;
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO aion_app;
+DO $$ BEGIN
+  EXECUTE format('GRANT USAGE ON SCHEMA %I TO aion_app', current_schema());
+  EXECUTE format('GRANT USAGE ON ALL SEQUENCES IN SCHEMA %I TO aion_app', current_schema());
+END $$;

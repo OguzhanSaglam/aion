@@ -28,7 +28,7 @@ beforeAll(async () => {
 afterAll(async () => { await api.app.close(); await db.close(); });
 
 const GETS = () => ['/context', '/overview', '/topology', '/runs', '/runs/facets', '/runs/secret-alpha', '/runs/secret-alpha/timeline', '/runs/secret-alpha/metrics', '/agents', '/agents/alpha-agent/runs', '/entities', `/entities/${ids.workload}`, `/entities/${ids.workload}/relationships`, `/entities/${ids.workload}/impact`,
-  `/entities/${ids.workload}/impact/export`, `/entities/${ids.workload}/metrics`, '/gpus', '/model-serving', '/incidents', '/incidents/x', '/investigations', '/investigations/x', '/alert-rules', '/policies', '/actions/catalog', '/approvals', '/integrations', '/ingest-tokens', '/audit', '/audit/verify', '/search?q=secret', '/stream'];
+  `/entities/${ids.workload}/impact/export`, `/entities/${ids.workload}/metrics`, '/gpus', '/model-serving', '/incidents', '/incidents/x', '/investigations', '/investigations/x', '/alert-rules', '/policies', '/actions/catalog', '/approvals', '/integrations', '/ingest-tokens', '/audit', '/audit/verify', '/search?q=secret', '/stream', '/settings/members', '/settings/pricing', '/connections', '/channels'];
 
 describe('authentication', () => {
   it('refuses every API route without a session', async () => {
@@ -36,9 +36,11 @@ describe('authentication', () => {
   });
   it('refuses a forged session', async () => { expect((await api.app.inject({ url: '/api/v1/me', cookies: { aion_session: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4IiwidHlwIjoic2Vzc2lvbiJ9.' } })).statusCode).toBe(401); });
   it('needs the anti-CSRF header for writes', async () => { expect((await as.admin('PUT', '/api/v1/settings/read-only', { body: { enabled: false }, headers: { 'x-aion-request': '0' } })).json()).toMatchObject({ error: { code: 'csrf' } }); });
-  it('will not start with development sign-in in production, or OIDC with a weak secret', () => {
+  it('will not start with unsafe settings in production', () => {
     expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_AUTH_MODE: 'dev', NODE_ENV: 'production' })).toThrow('refused');
-    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_SESSION_SECRET: 'short', AION_OIDC_ISSUER: 'https://i', AION_OIDC_CLIENT_ID: 'c' })).toThrow('32 characters');
+    expect(() => loadConfig({ AION_DATABASE_URL: 'x' })).toThrow('AION_SECRET_KEY');
+    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_SECRET_KEY: 'short' })).toThrow('32 characters');
+    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_SECRET_KEY: 'k'.repeat(32), NODE_ENV: 'production', AION_PUBLIC_URL: 'http://aion.example.com' })).toThrow('must be https');
   });
   it('sends defensive headers', async () => { expect((await api.app.inject({ url: '/healthz' })).headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'content-security-policy': expect.stringContaining("frame-ancestors 'none'") }); });
 });

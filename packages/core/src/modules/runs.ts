@@ -264,11 +264,19 @@ export async function retryPlacement(tx: TenantTx, now: Date): Promise<number> {
   return rows.length;
 }
 
-/** An unfinished run that has gone quiet is unknown: it may have crashed or may still be working. */
+/**
+ * An unfinished run that has gone quiet is unknown: it may have crashed or may still be working. Its
+ * placement is kept for five minutes past the last signal, so a failure right after it still counts the
+ * run as affected, and much later ones do not.
+ */
 export async function markQuietRuns(tx: TenantTx, now: Date, afterSeconds = 1800): Promise<void> {
-  await tx.query(
+  const rows = await tx.query(
     `UPDATE agent_runs SET status = 'unknown', resource_context = resource_context || '{"status_reason":"No signal for 30 minutes and no end was reported"}'
-     WHERE tenant_id = $1 AND ended_at IS NULL AND status <> 'unknown' AND last_signal_at < $2`, [tx.tenantId, iso(+now - afterSeconds * 1000)]);
+     WHERE tenant_id = $1 AND ended_at IS NULL AND status <> 'unknown' AND last_signal_at < $2 RETURNING entity_id`, [tx.tenantId, iso(+now - afterSeconds * 1000)]);
+  if (!rows.length) return;
+  await tx.query(
+    `UPDATE relationships e SET valid_to = r.last_signal_at + interval '5 minutes', attributes = e.attributes || '{"end":"unknown, assumed 5 minutes after the last signal"}' FROM agent_runs r
+     WHERE e.tenant_id = $1 AND r.tenant_id = $1 AND r.entity_id = e.from_entity_id AND e.relationship_type = 'RUNS_AS' AND e.valid_to IS NULL AND e.from_entity_id = ANY($2)`, [tx.tenantId, rows.map((r) => r.entity_id)]);
 }
 
 export const toRun = (r: Row): AgentRun => ({
@@ -302,8 +310,9 @@ export async function listRuns(tx: TenantTx, f: RunFilter): Promise<{ items: Run
   if (f.cursor) {
     try { before = JSON.parse(Buffer.from(f.cursor, 'base64url').toString()) as { t: string; id: string }; if (!before.id || Number.isNaN(Date.parse(before.t))) throw new Error(); } catch { throw badRequest('Invalid cursor'); }
   }
-  // Runs that overlap the window, not only those that started in it.
-  const where = `r.tenant_id = $1 AND r.started_at <= $3 AND coalesce(r.ended_at, r.last_signal_at) >= $2 AND ($4::text[] IS NULL OR r.project_id = ANY($4))
+  // Runs that overlap the window, not only those that started in it. With explicit ids the graph has already
+  // decided on overlap, including for runs that stopped reporting and have no end.
+  const where = `r.tenant_id = $1 AND ($14::text[] IS NOT NULL OR (r.started_at <= $3 AND coalesce(r.ended_at, r.last_signal_at) >= $2)) AND ($4::text[] IS NULL OR r.project_id = ANY($4))
     AND ($5::text IS NULL OR r.project_id = $5) AND ($6::text IS NULL OR r.environment_id = $6) AND ($7::text IS NULL OR r.agent_id = $7) AND ($8::text[] IS NULL OR r.status = ANY($8))
     AND ($9::text IS NULL OR r.model_name = $9) AND ($10::text IS NULL OR r.model_provider = $10) AND ($11::text IS NULL OR r.error_type = $11)
     AND ($12::float8 IS NULL OR extract(epoch FROM r.ended_at - r.started_at) * 1000 >= $12) AND ($13::text IS NULL OR r.id ILIKE $13 OR r.agent_name ILIKE $13 OR r.trace_id ILIKE $13) AND ($14::text[] IS NULL OR r.id = ANY($14))`;

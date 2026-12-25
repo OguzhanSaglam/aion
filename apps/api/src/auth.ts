@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { AppError, type Db, findOrCreateUser, loadPrincipal, type Principal } from '@aion/core';
+import {
+  acceptInvite, AppError, changePassword, completeSetup, createSession, type Db, describeInvite, endSession, findOrCreateUser, needsSetup, passwordLogin, type Principal, RateLimiter, type SecretBox, sessionPrincipal, type SetupInput, tooMany,
+} from '@aion/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 import type { Config } from './config.ts';
 
-const SESSION = 'aion_session';
 const FLOW = 'aion_login';
-const SESSION_HOURS = 8;
+const text = (maxLength: number) => ({ type: 'string', maxLength }) as const;
+const body = (properties: Record<string, unknown>, required: string[]) => ({ schema: { body: { type: 'object', properties, required, additionalProperties: false } } });
 
 interface Discovery { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; end_session_endpoint?: string }
 
@@ -14,7 +16,14 @@ export class Auth {
   readonly #db: Db;
   readonly #c: Config;
   #discovery: Promise<{ d: Discovery; keys: ReturnType<typeof createRemoteJWKSet> }> | null = null;
-  constructor(db: Db, c: Config) { this.#db = db; this.#c = c; }
+  readonly #flowKey: Uint8Array;
+  /** Per client address. Slows guessing across many accounts; each account also locks on its own. */
+  readonly #attempts = new RateLimiter(20 / 60, 20);
+  constructor(db: Db, c: Config, box: SecretBox) { this.#db = db; this.#c = c; this.#flowKey = box.derive('aion/login-flow/v1'); }
+
+  #throttle(req: FastifyRequest) { if (this.#attempts.take(req.ip, 1)) throw tooMany(); }
+  /** The __Host- prefix makes browsers refuse the cookie unless it is Secure and bound to this exact host. */
+  get cookieName() { return this.#c.publicUrl.startsWith('https:') ? '__Host-aion_session' : 'aion_session'; }
 
   #provider() {
     this.#discovery ??= (async () => {
@@ -33,8 +42,14 @@ export class Auth {
   }
 
   async #startSession(reply: FastifyReply, userId: string) {
-    const jwt = await new SignJWT({ typ: 'session' }).setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuedAt().setExpirationTime(`${SESSION_HOURS}h`).sign(this.#c.sessionSecret);
-    reply.setCookie(SESSION, jwt, { ...this.#cookie, maxAge: SESSION_HOURS * 3600 });
+    const { token, maxAgeSeconds } = await createSession(this.#db, userId);
+    reply.setCookie(this.cookieName, token, { ...this.#cookie, maxAge: maxAgeSeconds });
+  }
+
+  /** The signed-in user, or null. For routes that also work before anyone has signed in. */
+  async #current(req: FastifyRequest): Promise<Principal | null> {
+    const cookie = req.cookies[this.cookieName];
+    return cookie ? sessionPrincipal(this.#db, cookie) : null;
   }
 
   /** Browsers use the session cookie. API clients send an access token from the same identity provider. */
@@ -49,23 +64,61 @@ export class Auth {
         return await this.#db.system((tx) => findOrCreateUser(tx, `${d.issuer}|${payload.sub}`, String(payload.name ?? payload.preferred_username ?? payload.sub), typeof payload.email === 'string' ? payload.email : null));
       } catch { throw unauthorized; }
     }
-    const cookie = req.cookies[SESSION];
+    const cookie = req.cookies[this.cookieName];
     if (!cookie) throw unauthorized;
-    // A cross-site form cannot set this header, and the API sends no CORS headers that would let a script do it.
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-aion-request'] !== '1') throw new AppError(403, 'csrf', 'Missing X-Aion-Request header');
-    let userId: string;
-    try {
-      const { payload } = await jwtVerify(cookie, this.#c.sessionSecret, { algorithms: ['HS256'] });
-      if (payload.typ !== 'session' || !payload.sub) throw unauthorized;
-      userId = payload.sub;
-    } catch { throw unauthorized; }
-    const p = await loadPrincipal(this.#db, userId);
+    this.#requireSameSite(req);
+    const p = await sessionPrincipal(this.#db, cookie);
     if (!p) throw unauthorized;
     return p;
   }
 
+  /** A cross-site form cannot set this header, and the API sends no CORS headers that would let a script do it. */
+  #requireSameSite(req: FastifyRequest) {
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-aion-request'] !== '1') throw new AppError(403, 'csrf', 'Missing X-Aion-Request header');
+  }
+
   routes(app: FastifyInstance): void {
-    app.post('/auth/logout', async (_req, reply) => reply.clearCookie(SESSION, this.#cookie).send({ ok: true }));
+    app.addHook('onRequest', async (req) => { if (req.url.startsWith('/auth/')) this.#requireSameSite(req); });
+    app.get('/auth/state', async (req) => {
+      const user = await this.#current(req);
+      return { mode: this.#c.authMode, needs_setup: await needsSetup(this.#db), user: user && { name: user.name, subject: user.subject } };
+    });
+    app.post('/auth/logout', async (req, reply) => {
+      const cookie = req.cookies[this.cookieName];
+      if (cookie) await endSession(this.#db, cookie);
+      return reply.clearCookie(this.cookieName, this.#cookie).send({ ok: true });
+    });
+    app.post<{ Body: SetupInput }>('/auth/setup', body({ setup_token: text(200), organization: text(100), project: text(100), environment: text(100), name: text(100), email: text(255), password: text(200) }, ['setup_token', 'organization', 'project', 'environment']), async (req, reply) => {
+      this.#throttle(req);
+      const user = await this.#current(req);
+      if (!user && this.#c.authMode === 'oidc') throw new AppError(401, 'unauthorized', 'Sign in with your identity provider first');
+      const r = await completeSetup(this.#db, req.body, user);
+      if (!user) await this.#startSession(reply, r.userId);
+      return { tenant_id: r.tenantId };
+    });
+    // The token travels in a request body, never in a URL the server would log.
+    app.post<{ Body: { token: string } }>('/auth/invite', body({ token: text(200) }, ['token']), async (req) => { this.#throttle(req); return describeInvite(this.#db, req.body.token); });
+    app.post<{ Body: { token: string; name?: string; password?: string } }>('/auth/invite/accept', body({ token: text(200), name: text(100), password: text(200) }, ['token']), async (req, reply) => {
+      this.#throttle(req);
+      const user = await this.#current(req);
+      if (!user && this.#c.authMode === 'oidc') throw new AppError(401, 'unauthorized', 'Sign in with your identity provider first');
+      const id = await acceptInvite(this.#db, req.body.token, user, req.body.password ? { name: req.body.name ?? '', password: req.body.password } : null);
+      if (!user) await this.#startSession(reply, id);
+      return { ok: true };
+    });
+    if (this.#c.authMode === 'local') {
+      app.post<{ Body: { email: string; password: string } }>('/auth/login', body({ email: text(255), password: text(200) }, ['email', 'password']), async (req, reply) => {
+        this.#throttle(req);
+        await this.#startSession(reply, await passwordLogin(this.#db, req.body.email, req.body.password));
+        return { ok: true };
+      });
+      app.post<{ Body: { current: string; next: string } }>('/auth/password', body({ current: text(200), next: text(200) }, ['current', 'next']), async (req) => {
+        this.#throttle(req);
+        await changePassword(this.#db, await this.authenticate(req), req.body.current, req.body.next, req.cookies[this.cookieName] ?? '');
+        return { ok: true };
+      });
+      return;
+    }
     if (this.#c.authMode === 'dev') {
       app.get('/auth/dev/users', () => this.#db.system((tx) => tx.query(
         `SELECT u.subject, u.name, jsonb_agg(jsonb_build_object('tenant', t.name, 'role', m.role, 'project', m.project_id) ORDER BY t.name, m.role) AS memberships FROM users u JOIN memberships m ON m.user_id = u.id JOIN tenants t ON t.id = m.tenant_id WHERE u.subject LIKE 'dev|%' GROUP BY u.id ORDER BY u.name`)));
@@ -82,7 +135,7 @@ export class Auth {
     app.get('/auth/login', async (_req, reply) => {
       const { d } = await this.#provider();
       const [state, nonce, verifier] = [0, 1, 2].map(() => randomBytes(32).toString('base64url')) as [string, string, string];
-      const flow = await new SignJWT({ typ: 'login', state, nonce, verifier }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('10m').sign(this.#c.sessionSecret);
+      const flow = await new SignJWT({ typ: 'login', state, nonce, verifier }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('10m').sign(this.#flowKey);
       reply.setCookie(FLOW, flow, { ...this.#cookie, path: '/auth', maxAge: 600 });
       const url = new URL(d.authorization_endpoint);
       for (const [k, v] of Object.entries({ response_type: 'code', client_id: oidc.clientId, redirect_uri: redirectUri, scope: oidc.scopes, state, nonce, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' })) url.searchParams.set(k, v);
@@ -92,7 +145,7 @@ export class Auth {
       const failed = new AppError(400, 'login_failed', 'Sign-in could not be completed. Start again.');
       reply.clearCookie(FLOW, { ...this.#cookie, path: '/auth' });
       let flow: Record<string, unknown>;
-      try { flow = (await jwtVerify(req.cookies[FLOW] ?? '', this.#c.sessionSecret, { algorithms: ['HS256'] })).payload; } catch { throw failed; }
+      try { flow = (await jwtVerify(req.cookies[FLOW] ?? '', this.#flowKey, { algorithms: ['HS256'] })).payload; } catch { throw failed; }
       if (flow.typ !== 'login' || !req.query.code || req.query.state !== flow.state) throw failed;
       const { d, keys } = await this.#provider();
       const body = new URLSearchParams({ grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirectUri, client_id: oidc.clientId, code_verifier: flow.verifier as string });
