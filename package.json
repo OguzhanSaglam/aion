@@ -1,0 +1,46 @@
+{
+  "name": "aion",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "workspaces": [
+    "packages/contracts",
+    "packages/graph",
+    "packages/core",
+    "packages/simulator",
+    "packages/sdk-typescript",
+    "adapters/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "demo": "npm run build -w @aion/web && node apps/api/src/demo.ts",
+    "demo:api": "node apps/api/src/demo.ts",
+    "dev:web": "npm run dev -w @aion/web",
+    "start:api": "node apps/api/src/main.ts",
+    "start:worker": "node apps/worker/src/main.ts",
+    "migrate": "node apps/api/src/migrate.ts",
+    "admin": "node apps/api/src/admin.ts",
+    "build:web": "npm run build -w @aion/web",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@aion/core",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {"@aion/contracts": "*", "@aion/graph": "*", "@aion/adapter-kubernetes": "*", "@aion/adapter-prometheus": "*", "@aion/adapter-linux": "*", "@aion/adapter-opentelemetry": "*", "@electric-sql/pglite": "^0.6.4", "pg": "^8.23.1", "jose": "^6.3.1"}
+}
