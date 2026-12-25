@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aion.example/schemas/relationship.schema.json",
+  "title": "AION Relationship",
+  "type": "object",
+  "required": [
+    "id",
+    "tenant_id",
+    "from_entity_id",
+    "to_entity_id",
+    "relationship_type",
+    "valid_from",
+    "source",
+    "confidence",
+    "resolution_method"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "from_entity_id": {
+      "type": "string"
+    },
+    "to_entity_id": {
+      "type": "string"
+    },
+    "relationship_type": {
+      "type": "string",
+      "enum": [
+        "RUNS_AS",
+        "SCHEDULED_ON",
+        "CONTAINS",
+        "CALLS",
+        "SERVED_BY",
+        "USES_DEVICE",
+        "CONNECTS_TO",
+        "DEPENDS_ON",
+        "DELEGATES_TO",
+        "OBSERVED_BY",
+        "AFFECTED_BY",
+        "DEPLOYED_AS",
+        "MOUNTS"
+      ]
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "resolution_method": {
+      "type": "string",
+      "enum": [
+        "direct",
+        "deterministic",
+        "heuristic",
+        "manual"
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attributes": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

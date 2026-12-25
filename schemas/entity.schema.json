@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aion.example/schemas/entity.schema.json",
+  "title": "AION Entity",
+  "type": "object",
+  "required": [
+    "id",
+    "tenant_id",
+    "kind",
+    "name",
+    "first_seen_at",
+    "last_seen_at",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "agent_run",
+        "model_endpoint",
+        "inference_server",
+        "tool",
+        "mcp_server",
+        "host",
+        "vm",
+        "cluster",
+        "kubernetes_cluster",
+        "namespace",
+        "node",
+        "workload",
+        "pod",
+        "container",
+        "process",
+        "gpu_device",
+        "network_interface",
+        "volume",
+        "database",
+        "cache",
+        "message_broker",
+        "queue",
+        "incident"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "external_ids": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "healthy",
+        "degraded",
+        "critical",
+        "unknown",
+        "stale",
+        "unreachable",
+        "terminated"
+      ]
+    },
+    "first_seen_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_seen_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "external_id"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "attributes": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
