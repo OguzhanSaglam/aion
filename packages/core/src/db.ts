@@ -13,7 +13,7 @@ export interface TenantTx extends Tx {
 export interface Db {
   /** Runs without tenant isolation. For login, token lookup, migrations and the worker's tenant list only. */
   system<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
-  /** Runs in a transaction under the aion_app role with row-level security bound to the tenant. */
+  /** Runs in a transaction under the toagis_app role with row-level security bound to the tenant. */
   tenant<T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T>;
   close(): Promise<void>;
   readonly kind: 'postgres' | 'pglite';
@@ -21,8 +21,8 @@ export interface Db {
 
 const bind = async <T>(tx: Tx, tenantId: string, fn: (tx: TenantTx) => Promise<T>) => {
   if (!tenantId) throw new Error('tenantId is required');
-  await tx.query("SELECT set_config('aion.tenant_id', $1, true)", [tenantId]);
-  await tx.query('SET LOCAL ROLE aion_app');
+  await tx.query("SELECT set_config('toagis.tenant_id', $1, true)", [tenantId]);
+  await tx.query('SET LOCAL ROLE toagis_app');
   return fn({ tenantId, query: (sql, params) => tx.query(sql, params) });
 };
 
@@ -30,7 +30,7 @@ export async function connect(url: string): Promise<Db> {
   if (url.startsWith('pglite:')) return connectPglite(url.slice('pglite:'.length));
   const { default: pg } = await import('pg');
   pg.types.setTypeParser(20, Number); // bigint counters here stay far below 2^53
-  const pool = new pg.Pool({ connectionString: url, max: Number(process.env.AION_DB_POOL ?? 10), statement_timeout: 15_000 });
+  const pool = new pg.Pool({ connectionString: url, max: Number(process.env.TOAGIS_DB_POOL ?? 10), statement_timeout: 15_000 });
   const inTx = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => {
     const client = await pool.connect();
     try {

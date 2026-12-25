@@ -1,4 +1,4 @@
-import type { EdgeObservation, Entity, EntityKey, EntityKind, EntityObservation, InventorySnapshot, Relationship } from '@aion/contracts';
+import type { EdgeObservation, Entity, EntityKey, EntityKind, EntityObservation, InventorySnapshot, Relationship } from '@toagis/contracts';
 import type { Row, TenantTx } from '../db.ts';
 import { iso, isoOrNull, newId, notFound, sha256, type Window } from '../util.ts';
 
@@ -222,7 +222,7 @@ export async function listEntities(tx: TenantTx, o: { kinds?: string[]; status?:
 
 export async function loadEdges(tx: TenantTx, ids: string[], w: { from: number; to: number }, projects: ProjectScope, limit = 5000, direction?: 'dependencies' | 'dependents'): Promise<Relationship[]> {
   const to = Number.isFinite(w.to) ? w.to : Date.now() + 86_400_000;
-  // A traversal only needs edges that lead onward. Containment points the other way (see @aion/graph).
+  // A traversal only needs edges that lead onward. Containment points the other way (see @toagis/graph).
   const [out, back] = direction === 'dependencies' ? ["AND relationship_type <> 'CONTAINS'", "AND relationship_type = 'CONTAINS'"] : direction === 'dependents' ? ["AND relationship_type = 'CONTAINS'", "AND relationship_type <> 'CONTAINS'"] : ['', ''];
   // Two index scans instead of one OR; both ends must be visible to the caller.
   const rows = await tx.query(

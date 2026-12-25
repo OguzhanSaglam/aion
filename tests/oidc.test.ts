@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { type Db, prepareSetup } from '@aion/core';
+import { type Db, prepareSetup } from '@toagis/core';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { freshDb, server } from './helpers.ts';
@@ -16,7 +16,7 @@ const seen: URLSearchParams[] = [];
 beforeAll(async () => {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
-  sign = (claims, o = {}) => new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(o.iss ?? issuer).setAudience(o.aud ?? 'aion').setIssuedAt().setExpirationTime('5m').sign(privateKey);
+  sign = (claims, o = {}) => new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(o.iss ?? issuer).setAudience(o.aud ?? 'toagis').setIssuedAt().setExpirationTime('5m').sign(privateKey);
   idp = createServer(async (req, res) => {
     const json = (v: unknown) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     if (req.url === '/.well-known/openid-configuration') return json({ issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks` });
@@ -29,7 +29,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => idp.listen(0, '127.0.0.1', r));
   issuer = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   db = await freshDb();
-  api = await server(db, undefined, { AION_AUTH_MODE: 'oidc', AION_OIDC_ISSUER: issuer, AION_OIDC_CLIENT_ID: 'aion', AION_SECRET_KEY: 'x'.repeat(40) });
+  api = await server(db, undefined, { TOAGIS_AUTH_MODE: 'oidc', TOAGIS_OIDC_ISSUER: issuer, TOAGIS_OIDC_CLIENT_ID: 'toagis', TOAGIS_SECRET_KEY: 'x'.repeat(40) });
 });
 afterAll(async () => { await api.app.close(); idp.close(); await db.close(); });
 
@@ -37,8 +37,8 @@ async function login(o: { nonce?: string; state?: string } = {}) {
   const start = await api.app.inject({ url: '/auth/login' });
   const to = new URL(start.headers.location as string);
   nextNonce = o.nonce ?? to.searchParams.get('nonce')!;
-  const flow = start.cookies.find((c) => c.name === 'aion_login')!;
-  return { to, res: await api.app.inject({ url: `/auth/callback?code=abc&state=${o.state ?? to.searchParams.get('state')}`, cookies: { aion_login: flow.value } }) };
+  const flow = start.cookies.find((c) => c.name === 'toagis_login')!;
+  return { to, res: await api.app.inject({ url: `/auth/callback?code=abc&state=${o.state ?? to.searchParams.get('state')}`, cookies: { toagis_login: flow.value } }) };
 }
 
 it('signs in with the code flow and PKCE, and lets the first user set the server up', async () => {
@@ -46,13 +46,13 @@ it('signs in with the code flow and PKCE, and lets the first user set the server
   expect(to.searchParams.get('code_challenge_method')).toBe('S256');
   expect(seen.at(-1)!.get('code_verifier')).toHaveLength(43);
   expect(res.statusCode).toBe(302);
-  const session = res.cookies.find((c) => c.name === 'aion_session')!;
+  const session = res.cookies.find((c) => c.name === 'toagis_session')!;
   expect(session).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
   const token = (await prepareSetup(db, undefined))!;
-  const call = (cookies: Record<string, string>) => api.app.inject({ method: 'POST', url: '/auth/setup', cookies, headers: { 'x-aion-request': '1' }, payload: { setup_token: token, organization: 'Acme', project: 'P', environment: 'prod' } });
+  const call = (cookies: Record<string, string>) => api.app.inject({ method: 'POST', url: '/auth/setup', cookies, headers: { 'x-toagis-request': '1' }, payload: { setup_token: token, organization: 'Acme', project: 'P', environment: 'prod' } });
   expect((await call({})).statusCode).toBe(401);
-  expect((await call({ aion_session: session.value })).json()).toEqual({ tenant_id: 'acme' });
-  expect((await api.app.inject({ url: '/api/v1/me', cookies: { aion_session: session.value } })).json()).toMatchObject({ user: { name: 'Olivia', subject: `${issuer}|u1` }, tenants: [{ id: 'acme' }] });
+  expect((await call({ toagis_session: session.value })).json()).toEqual({ tenant_id: 'acme' });
+  expect((await api.app.inject({ url: '/api/v1/me', cookies: { toagis_session: session.value } })).json()).toMatchObject({ user: { name: 'Olivia', subject: `${issuer}|u1` }, tenants: [{ id: 'acme' }] });
 });
 it('refuses a wrong state, a replayed nonce and a missing flow cookie', async () => {
   expect((await login({ state: 'forged' })).res.statusCode).toBe(400);
@@ -66,4 +66,4 @@ it('accepts access tokens for API clients only from this issuer and audience', a
   expect(await me(await sign({ sub: 'u1' }, { iss: 'https://evil.example' }))).toBe(401);
   expect(await me('garbage')).toBe(401);
 });
-it('does not offer password sign-in', async () => { expect((await api.app.inject({ method: 'POST', url: '/auth/login', headers: { 'x-aion-request': '1' }, payload: { email: 'a@b.c', password: 'x' } })).statusCode).toBe(404); });
+it('does not offer password sign-in', async () => { expect((await api.app.inject({ method: 'POST', url: '/auth/login', headers: { 'x-toagis-request': '1' }, payload: { email: 'a@b.c', password: 'x' } })).statusCode).toBe(404); });

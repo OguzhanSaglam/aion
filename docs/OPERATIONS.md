@@ -1,10 +1,10 @@
-# Operating AION
+# Operating Toagis XV
 
 ## Backup and restore
 
-`deploy/docker-compose/backup.sh` writes a dump to `backups/` and keeps the newest 14. Run it daily from cron and copy the files elsewhere. `restore.sh <file>` replaces the database after asking for confirmation. Back up `AION_SECRET_KEY` separately; a dump without it has no usable credentials.
+`deploy/docker-compose/backup.sh` writes a dump to `backups/` and keeps the newest 14. Run it daily from cron and copy the files elsewhere. `restore.sh <file>` replaces the database after asking for confirmation. Back up `TOAGIS_SECRET_KEY` separately; a dump without it has no usable credentials.
 
-On Kubernetes, use your PostgreSQL provider's backups. When restoring to a new server, create the role first: `CREATE ROLE aion_app NOLOGIN; GRANT aion_app TO <owner>;`
+On Kubernetes, use your PostgreSQL provider's backups. When restoring to a new server, create the role first: `CREATE ROLE toagis_app NOLOGIN; GRANT toagis_app TO <owner>;`
 
 ## Upgrading
 
@@ -13,9 +13,9 @@ Back up, get the new version, then run `./install.sh` again, or `helm upgrade`. 
 ## What to watch
 
 - `/healthz`: the process is up. `/readyz`: it can also reach the database.
-- `AION_METRICS_PORT` exposes `aion_ingest_items_total`, `aion_ingest_throttled_total`, `aion_ingest_duration_seconds`, `aion_http_request_duration_seconds` and `aion_investigation_duration_seconds`.
+- `TOAGIS_METRICS_PORT` exposes `toagis_ingest_items_total`, `toagis_ingest_throttled_total`, `toagis_ingest_duration_seconds`, `toagis_http_request_duration_seconds` and `toagis_investigation_duration_seconds`.
 - **Integrations** shows, per source, the last success, the error and how much telemetry was rejected and why.
-- The worker logs one JSON line per failure. AION's own monitoring does not depend on its investigator.
+- The worker logs one JSON line per failure. Toagis XV's own monitoring does not depend on its investigator.
 
 ## Data and retention
 
@@ -25,7 +25,7 @@ To delete an organization, delete its row in `tenants`. The audit log refuses th
 
 ## Accounts
 
-Admins invite people under **Settings, Members** and pass the link on; AION sends no email. A forgotten password is reset on the server:
+Admins invite people under **Settings, Members** and pass the link on; Toagis XV sends no email. A forgotten password is reset on the server:
 
 ```sh
 # An admin can also send a reset link from Settings, Members. This command is for the last admin,

@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   acceptInvite, AppError, changePassword, completeSetup, createSession, describePasswordReset, endOtherSessions, redeemPasswordReset, type Db, describeInvite, endSession, findOrCreateUser, needsSetup, passwordLogin, type Principal, RateLimiter, type SecretBox, sessionPrincipal, type SetupInput, tooMany,
-} from '@aion/core';
+} from '@toagis/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 import type { Config } from './config.ts';
 
-const FLOW = 'aion_login';
+const FLOW = 'toagis_login';
 const text = (maxLength: number) => ({ type: 'string', maxLength }) as const;
 const body = (properties: Record<string, unknown>, required: string[]) => ({ schema: { body: { type: 'object', properties, required, additionalProperties: false } } });
 
@@ -19,11 +19,11 @@ export class Auth {
   readonly #flowKey: Uint8Array;
   /** Per client address. Slows guessing across many accounts; each account also locks on its own. */
   readonly #attempts = new RateLimiter(20 / 60, 20);
-  constructor(db: Db, c: Config, box: SecretBox) { this.#db = db; this.#c = c; this.#flowKey = box.derive('aion/login-flow/v1'); }
+  constructor(db: Db, c: Config, box: SecretBox) { this.#db = db; this.#c = c; this.#flowKey = box.derive('toagis/login-flow/v1'); }
 
   #throttle(req: FastifyRequest) { if (this.#attempts.take(req.ip, 1)) throw tooMany(); }
   /** The __Host- prefix makes browsers refuse the cookie unless it is Secure and bound to this exact host. */
-  get cookieName() { return this.#c.publicUrl.startsWith('https:') ? '__Host-aion_session' : 'aion_session'; }
+  get cookieName() { return this.#c.publicUrl.startsWith('https:') ? '__Host-toagis_session' : 'toagis_session'; }
 
   #provider() {
     this.#discovery ??= (async () => {
@@ -74,7 +74,7 @@ export class Auth {
 
   /** A cross-site form cannot set this header, and the API sends no CORS headers that would let a script do it. */
   #requireSameSite(req: FastifyRequest) {
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-aion-request'] !== '1') throw new AppError(403, 'csrf', 'Missing X-Aion-Request header');
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-toagis-request'] !== '1') throw new AppError(403, 'csrf', 'Missing X-Toagis-Request header');
   }
 
   routes(app: FastifyInstance): void {

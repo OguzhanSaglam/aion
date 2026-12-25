@@ -59,7 +59,7 @@ export function EntityPage() {
         <PageHead title={shortName(e.kind, e.name)} actions={!isAgent && can('export:read') && <a className="btn" href={`/api/v1/entities/${e.id}/impact/export?tenant=${tenant}&${windowParams()}`} download>Export impact</a>}>
           <div className="meta">{!isAgent && <Health status={e.status} />}<span>{KIND[e.kind]}</span>{Boolean(e.attributes.source_status) && !isAgent && <span>{String(e.attributes.source_status)}</span>}<span>Last seen <Time at={e.last_seen_at} /></span></div>
         </PageHead>
-        {e.status === 'stale' && <Notice tone="warn">No source has reported this resource for a while. It may be fine; AION cannot tell.</Notice>}
+        {e.status === 'stale' && <Notice tone="warn">No source has reported this resource for a while. It may be fine; Toagis XV cannot tell.</Notice>}
         {alerts.filter((a) => a.state === 'firing').map((a) => <Notice key={a.id} tone={a.severity === 'critical' ? 'crit' : 'warn'}>{a.summary}, since {when(a.started_at)}. {a.no_data && 'The metric has since stopped reporting. '}{a.incident_id && <Link to={keep(`/incidents/${a.incident_id}`)}>Open incident</Link>}</Notice>)}
         {q.data!.metrics.length > 0 && <Section title="Metrics"><Load q={m} height={200}>{(x) => <div className="charts">{x.series.map((s) => <MetricChart key={s.key} s={s} from={Date.parse(x.window.from)} to={Date.parse(x.window.to)} />)}</div>}</Load></Section>}
         {isAgent && <Section title="Runs" aside={<Link className="small" to={keep(`/runs?agent=${encodeURIComponent(e.external_ids.agent_id ?? '')}`)}>All runs</Link>}><Load q={agentRuns}>{(r) => r.items.length ? <RunTable items={r.items} /> : <p className="muted">No runs in this time range.</p>}</Load></Section>}
@@ -122,7 +122,7 @@ export function Gpus() {
   const keep = useKeep();
   const val = (g: GpuRow, k: string) => { const s = g.series.find((x) => x.key === k); return { s, v: s ? last(s.points) : null }; };
   return (
-    <div className="page"><PageHead title="GPUs"><p>Utilization, memory, temperature and power are measured per device. When several pods or agents share a device, AION lists them but does not split the numbers between them.</p></PageHead>
+    <div className="page"><PageHead title="GPUs"><p>Utilization, memory, temperature and power are measured per device. When several pods or agents share a device, Toagis XV lists them but does not split the numbers between them.</p></PageHead>
       <Load q={q} height={420}>{(d) => { if (!d.items.length) return <Empty title="No GPUs reported" action={<Link className="btn" to={keep('/integrations')}>Connect Prometheus</Link>}>GPU data comes from the NVIDIA DCGM exporter through your Prometheus server.</Empty>;
         const used = d.items.map((g) => val(g, 'gpu_utilization').v).filter((v): v is number => v !== null); const hot = used.filter((v) => v >= 95).length;
         return <div className="stack loose"><div className="figures"><Figure label="Devices" value={num(d.items.length)} note={plural(new Set(d.items.map((g) => g.node?.id)).size, 'node')} /><Figure label="Average utilization now" value={used.length ? metric(used.reduce((a, b) => a + b, 0) / used.length, 'percent') : 'No data'} note={`${used.length} reporting`} /><Figure label="Saturated now" value={num(hot)} note="At 95% or more" /><Figure label="Without a workload" value={num(d.items.filter((g) => !g.users.some((u) => u.edge.valid_to === null)).length)} note="No pod reported" /></div>

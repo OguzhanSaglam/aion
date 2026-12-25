@@ -47,9 +47,9 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['invites','connections','notification_channels','notification_deliveries'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('CREATE POLICY tenant_isolation ON %I TO aion_app USING (tenant_id = current_setting(''aion.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''aion.tenant_id'', true))', t);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO aion_app', t);
+    EXECUTE format('CREATE POLICY tenant_isolation ON %I TO toagis_app USING (tenant_id = current_setting(''toagis.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''toagis.tenant_id'', true))', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO toagis_app', t);
   END LOOP;
 END $$;
-GRANT USAGE ON SEQUENCE notification_deliveries_id_seq TO aion_app;
-GRANT UPDATE (name) ON tenants TO aion_app;
+GRANT USAGE ON SEQUENCE notification_deliveries_id_seq TO toagis_app;
+GRANT UPDATE (name) ON tenants TO toagis_app;

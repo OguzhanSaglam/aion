@@ -1,4 +1,4 @@
-import { type AdapterInstance, addMember, connect, type Db, issueToken, migrate, resolveIngestToken, Runtime, SecretBox, setupTenant } from '@aion/core';
+import { type AdapterInstance, addMember, connect, type Db, issueToken, migrate, resolveIngestToken, Runtime, SecretBox, setupTenant } from '@toagis/core';
 import { loadConfig } from '../apps/api/src/config.ts';
 import { buildServer } from '../apps/api/src/server.ts';
 
@@ -29,14 +29,14 @@ export async function twoTenants(db: Db) {
 }
 
 export async function server(db: Db, runtime = new Runtime({ box: new SecretBox('test-secret-key-test-secret-key-00') }), env: Record<string, string> = {}) {
-  const config = loadConfig({ AION_DATABASE_URL: 'unused', AION_AUTH_MODE: 'dev', ...env });
+  const config = loadConfig({ TOAGIS_DATABASE_URL: 'unused', TOAGIS_AUTH_MODE: 'dev', ...env });
   const app = await buildServer({ db, runtime, config, logger: false });
   const login = async (user: string) => {
-    const res = await app.inject({ method: 'POST', url: '/auth/dev/login', headers: { 'x-aion-request': '1' }, payload: { subject: `dev|${user}` } });
+    const res = await app.inject({ method: 'POST', url: '/auth/dev/login', headers: { 'x-toagis-request': '1' }, payload: { subject: `dev|${user}` } });
     if (res.statusCode !== 200) throw new Error(`login failed for ${user}`);
-    const cookie = res.cookies.find((c) => c.name === 'aion_session')!.value;
+    const cookie = res.cookies.find((c) => c.name === 'toagis_session')!.value;
     return (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, o: { tenant?: string; body?: object; headers?: Record<string, string> } = {}) =>
-      app.inject({ method, url, cookies: { aion_session: cookie }, headers: { 'x-aion-tenant': o.tenant ?? 'acme', 'x-aion-request': '1', ...o.headers }, ...(o.body ? { payload: o.body } : {}) });
+      app.inject({ method, url, cookies: { toagis_session: cookie }, headers: { 'x-toagis-tenant': o.tenant ?? 'acme', 'x-toagis-request': '1', ...o.headers }, ...(o.body ? { payload: o.body } : {}) });
   };
   return { app, login };
 }

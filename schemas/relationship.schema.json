@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://aion.example/schemas/relationship.schema.json",
-  "title": "AION Relationship",
+  "$id": "https://toagis.example/schemas/relationship.schema.json",
+  "title": "Toagis XV Relationship",
   "type": "object",
   "required": [
     "id",

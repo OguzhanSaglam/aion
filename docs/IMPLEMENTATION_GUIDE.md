@@ -3,7 +3,7 @@
 ## 1. Suggested monorepo structure
 
 ```text
-aion/
+toagis/
   apps/
     web/
     api/
@@ -49,7 +49,7 @@ aion/
 - Instrument the agent with OTLP.
 - Generate normal runs and a synthetic degraded period.
 - Increase model queue depth and GPU utilization in the fixture.
-- Verify AION shows the run timeline, endpoint dependency, pod/node relationship and time-correlated metrics.
+- Verify Toagis XV shows the run timeline, endpoint dependency, pod/node relationship and time-correlated metrics.
 - Verify the investigator labels the cause as a hypothesis and cites the queue/GPU/run evidence.
 - Verify no remediation action executes.
 

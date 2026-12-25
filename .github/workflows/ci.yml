@@ -33,10 +33,10 @@ jobs:
     needs: check
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t aion:ci .
+      - run: docker build -t toagis:ci .
       - name: The image starts, migrates and becomes ready
         run: |
           cd deploy/docker-compose
-          AION_VERSION=ci ./install.sh localhost
+          TOAGIS_VERSION=ci ./install.sh localhost
           curl -fsSk https://localhost/readyz
           ./backup.sh

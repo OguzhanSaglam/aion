@@ -1,4 +1,4 @@
-import type { EntityKind, EntityStatus, MetricsBackend, ResolutionMethod } from '@aion/contracts';
+import type { EntityKind, EntityStatus, MetricsBackend, ResolutionMethod } from '@toagis/contracts';
 import type { Db, TenantTx } from '../db.ts';
 import { iso, isoOrNull, type Window } from '../util.ts';
 import { listIncidents } from './alerting.ts';

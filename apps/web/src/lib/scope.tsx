@@ -15,7 +15,7 @@ interface Scope {
 const Ctx = createContext<Scope | null>(null);
 export const useScope = () => { const c = useContext(Ctx); if (!c) throw new Error('No scope'); return c; };
 
-const KEY = 'aion.view';
+const KEY = 'toagis.view';
 const saved = (): { tenant?: string; range?: string } => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as { tenant?: string; range?: string }; } catch { return {}; } };
 const save = (o: object) => { try { localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...o })); } catch { /* private mode: the choice lasts for this visit */ } };
 

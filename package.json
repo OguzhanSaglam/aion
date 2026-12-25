@@ -1,5 +1,5 @@
 {
-  "name": "aion",
+  "name": "toagis",
   "private": true,
   "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",
@@ -19,7 +19,7 @@
   "scripts": {
     "start": "node apps/api/src/main.ts",
     "simulate": "node tests/demo/run.ts",
-    "dev:web": "npm run dev -w @aion/web",
+    "dev:web": "npm run dev -w @toagis/web",
     "start:api": "node apps/api/src/main.ts",
     "start:worker": "node apps/worker/src/main.ts",
     "migrate": "node apps/api/src/migrate.ts",
@@ -28,7 +28,7 @@
     "lint": "biome check .",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "build": "npm run build -w @aion/web && node scripts/build-sdk.mjs"
+    "build": "npm run build -w @toagis/web && node scripts/build-sdk.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

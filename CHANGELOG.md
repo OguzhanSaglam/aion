@@ -3,6 +3,7 @@
 ## 0.1.0-alpha.1 (unreleased)
 
 First implementation.
+- Renamed from AION to Toagis XV, with a new logo. Environment variables, packages, span attributes and headers now start with `toagis`. A database created under the old name is not migrated.
 - Console redesign: copper on white, a dark theme, one typeface, no cards or decorative icons. See `design/DESIGN_SYSTEM.md`.
 - Alert rules of your own on any collected metric, resource state, failure rate or run time, optionally limited by name.
 - Password reset links from an admin, signing out other devices, audit log export with hashes.
@@ -16,7 +17,7 @@ First implementation.
 - Web console, Python and TypeScript SDKs, Docker Compose and Helm deployment.
 
 ## Blueprint
-- Initial AION product and architecture blueprint.
+- Initial Toagis XV product and architecture blueprint.
 - Product requirements and MVP roadmap.
 - UX concepts and design system.
 - Prompt pack for product, architecture, design, engineering and operations agents.

@@ -1,10 +1,10 @@
-# AION Design System — v0.2
+# Toagis XV Design System — v0.2
 
 ## Brand character
 
 - Technical, dependable, precise, calm.
 - Avoid sci-fi neon overload and generic chatbot styling.
-- AION should look like an operations platform, not a conversational AI toy.
+- Toagis XV should look like an operations platform, not a conversational AI toy.
 
 ## Direction
 
@@ -13,6 +13,13 @@ The console reads like a section drawing on white paper. Structure comes from ha
 - **Copper is the product.** The masthead, the agents in the drawing, primary buttons and links. It never signals a state.
 - **Healthy is quiet.** A healthy resource has a small gray dot. Color appears when something needs attention.
 - **One memorable element.** The section drawing: agents on top, the services they call, and the machines that carry both. A line's stroke says how the link is known: solid for reported, dashed for derived, dotted for a candidate.
+
+## Logo
+
+Roman numerals are traditionally drawn between two rules. In the mark the rules are the layers of a running system and the strokes are the links between them. The numerals belong to the name, so the full logo is the word Toagis followed by the mark, with the mark as tall as the capital T. Where there is no room, the mark stands alone.
+
+- `docs/images/logo.svg` on light, `docs/images/logo-dark.svg` on dark, `apps/web/public/icon.svg` for tabs and small tiles.
+- Copper on paper, white on copper. No outline, shadow or gradient.
 
 ## Color
 

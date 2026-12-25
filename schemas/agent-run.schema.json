@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://aion.example/schemas/agent-run.schema.json",
-  "title": "AION Agent Run",
+  "$id": "https://toagis.example/schemas/agent-run.schema.json",
+  "title": "Toagis XV Agent Run",
   "type": "object",
   "required": [
     "id",

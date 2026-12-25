@@ -1,4 +1,4 @@
-import type { BreakdownPhase, LatencyBreakdown, TimelineItem } from '@aion/contracts';
+import type { BreakdownPhase, LatencyBreakdown, TimelineItem } from '@toagis/contracts';
 
 const PRIORITY: BreakdownPhase[] = ['queue_wait', 'model', 'tool', 'delegated', 'retry', 'orchestration'];
 const PHASE_OF: Partial<Record<TimelineItem['category'], BreakdownPhase>> = {

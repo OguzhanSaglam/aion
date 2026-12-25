@@ -1,8 +1,11 @@
-# AION
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="Toagis XV" height="44">
+  </picture>
+</h1>
 
-**English** | [Türkçe](README.tr.md)
-
-AION shows what your AI agents are doing and which machines, models and services they depend on while they do it. It is self-hosted and answers one question:
+Toagis XV shows what your AI agents are doing and which machines, models and services they depend on while they do it. It is self-hosted and answers one question:
 
 **This agent is slow, stuck, failing or expensive. What is it doing, where is it running, and what does it depend on?**
 
@@ -16,28 +19,28 @@ You need a Linux server with Docker, 2 cores and 4 GB of memory, and a domain th
 
 ```sh
 cd deploy/docker-compose
-./install.sh aion.example.com
+./install.sh toagis.example.com
 ```
 
-The script creates the secrets, starts AION with TLS and prints a setup token once. Open the address, enter the token and create your organization. **Get started** then takes you to a first run.
+The script creates the secrets, starts Toagis XV with TLS and prints a setup token once. Open the address, enter the token and create your organization. **Get started** then takes you to a first run.
 
 Kubernetes, single sign-on and connecting clusters: [docs/INSTALL.md](docs/INSTALL.md). Backup, upgrades and monitoring: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Send a first run
 
 ```python
-# pip install https://aion.example.com/sdk/aion_agent_sdk-0.1.0.tar.gz
-import aion
+# pip install https://toagis.example.com/sdk/toagis_agent_sdk-0.1.0.tar.gz
+import toagis
 
-aion.init(endpoint="https://aion.example.com", token="YOUR_TOKEN")
+toagis.init(endpoint="https://toagis.example.com", token="YOUR_TOKEN")
 
-with aion.run(agent="my-agent", version="1.0") as run:
+with toagis.run(agent="my-agent", version="1.0") as run:
     with run.model_call(provider="openai", model="gpt-4o", endpoint="api.openai.com") as call:
         ...  # your model request
         call.usage(input_tokens=812, output_tokens=120)
 ```
 
-Your AION server hosts the Python and TypeScript SDKs. Any OpenTelemetry SDK or Collector works too: AION accepts OTLP over HTTP and reads the GenAI conventions.
+Your Toagis XV server hosts the Python and TypeScript SDKs. Any OpenTelemetry SDK or Collector works too: Toagis XV accepts OTLP over HTTP and reads the GenAI conventions.
 
 ## Features
 
@@ -55,14 +58,14 @@ Your AION server hosts the Python and TypeScript SDKs. Any OpenTelemetry SDK or 
 
 ## Good to know
 
-- **AION only reads.** Approvals are recorded. There is no code that changes your systems.
+- **Toagis XV only reads.** Approvals are recorded. There is no code that changes your systems.
 - **Prompts and responses are not stored.** They are removed on arrival. Timing, token counts, names and errors are kept.
-- **Your data stays where it is.** Metrics stay in your Prometheus. AION keeps run metadata, the dependency graph, incidents and the audit log in one PostgreSQL database.
-- **Nothing is guessed silently.** If AION cannot prove that an agent ran on a pod, it says so.
+- **Your data stays where it is.** Metrics stay in your Prometheus. Toagis XV keeps run metadata, the dependency graph, incidents and the audit log in one PostgreSQL database.
+- **Nothing is guessed silently.** If Toagis XV cannot prove that an agent ran on a pod, it says so.
 
 ## Status
 
-Alpha, 0.1.0. AION has not had an independent security review, so get one before you use it with sensitive data. It has run against a real Kubernetes 1.38 API, Prometheus 2.45 and PostgreSQL 16, but not yet with a physical GPU. [docs/VERIFICATION.md](docs/VERIFICATION.md) lists what was tested and what was not.
+Alpha, 0.1.0. Toagis XV has not had an independent security review, so get one before you use it with sensitive data. It has run against a real Kubernetes 1.38 API, Prometheus 2.45 and PostgreSQL 16, but not yet with a physical GPU. [docs/VERIFICATION.md](docs/VERIFICATION.md) lists what was tested and what was not.
 
 ## Development
 

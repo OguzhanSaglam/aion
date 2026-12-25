@@ -1,10 +1,10 @@
 # Threat model
 
-Every telemetry payload is treated as written by an attacker. AION is an alpha and has not been reviewed by a third party.
+Every telemetry payload is treated as written by an attacker. Toagis XV is an alpha and has not been reviewed by a third party.
 
 | Threat | What stops it | Test |
 |---|---|---|
-| One tenant reads another's data | Every tenant query runs in a transaction under the restricted role `aion_app`, with row-level security bound to one tenant. A forgotten filter returns nothing. | `security.test.ts`: all read routes, direct SQL, every table |
+| One tenant reads another's data | Every tenant query runs in a transaction under the restricted role `toagis_app`, with row-level security bound to one tenant. A forgotten filter returns nothing. | `security.test.ts`: all read routes, direct SQL, every table |
 | A project member sees or changes another project | Project scope is part of every read and of graph traversal; shared infrastructure needs a tenant-wide role to act on | `security.test.ts`: project scope |
 | A sender writes into another tenant or takes over a run | The token decides tenant and project. A conflicting claim is refused and recorded. | `ingestion.test.ts`: ingestion boundaries |
 | Secrets or prompts in telemetry | Payload attributes dropped, secrets masked by name and pattern before storage | `telemetry.test.ts`, `ingestion.test.ts` |
@@ -15,7 +15,7 @@ Every telemetry payload is treated as written by an attacker. AION is an alpha a
 | Password guessing | scrypt, per-account lock, per-address limit, same answer and work for unknown accounts | `accounts.test.ts` |
 | Stolen or stale session | Sessions live in the database, end on sign-out and password change; roles are read on every request | `accounts.test.ts` |
 | Cross-site requests | SameSite cookie, required header, no CORS, restrictive content security policy | `security.test.ts` |
-| Admin points AION at an internal address (SSRF) | Link-local and cloud metadata addresses refused, no redirects, checked again before each notification. Other internal addresses are allowed on purpose. | `connections.test.ts` |
+| Admin points Toagis XV at an internal address (SSRF) | Link-local and cloud metadata addresses refused, no redirects, checked again before each notification. Other internal addresses are allowed on purpose. | `connections.test.ts` |
 | Database copy leaks credentials | AES-256-GCM, bound to the row; ingest, session and invitation tokens stored only as hashes | `connections.test.ts` |
 | PromQL injection through labels | Label values are escaped; users cannot send queries | `adapters.test.ts` |
 | Flooding | Body, inflated size, item and per-tenant rate limits; bounded graph queries | `security.test.ts`, `ingestion.test.ts` |

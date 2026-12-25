@@ -1,8 +1,8 @@
-# AION Product Brief
+# Toagis XV Product Brief
 
 ## 1. Product statement
 
-AION is an open-source, agent-centric observability and operations platform. It provides a unified operational view of AI agent behavior and the infrastructure that executes it. The system correlates agent runs, model inference, tools, APIs and data services with hosts, VMs, containers, Kubernetes workloads, GPUs, networks and storage.
+Toagis XV is an open-source, agent-centric observability and operations platform. It provides a unified operational view of AI agent behavior and the infrastructure that executes it. The system correlates agent runs, model inference, tools, APIs and data services with hosts, VMs, containers, Kubernetes workloads, GPUs, networks and storage.
 
 ## 2. Problem
 
@@ -21,7 +21,7 @@ An operator should be able to select any agent run or infrastructure resource an
 - Agent run → tool/MCP call → service/API → database/queue/network dependency.
 - Infrastructure incident → affected workloads → affected agents → affected runs/tasks/users.
 
-AION should explain the relationship, its time validity, evidence source and confidence.
+Toagis XV should explain the relationship, its time validity, evidence source and confidence.
 
 ## 4. Target users
 
@@ -54,7 +54,7 @@ AION should explain the relationship, its time validity, evidence source and con
 
 ## 7. Product boundaries
 
-AION is not intended to:
+Toagis XV is not intended to:
 - Replace Kubernetes, VMware, Nutanix or cloud control planes.
 - Become a full general-purpose SIEM in the first release.
 - Reimplement Prometheus, OpenTelemetry, Loki or Tempo.
@@ -76,7 +76,7 @@ AION is not intended to:
 
 ## 9. Product quality bar
 
-AION should be:
+Toagis XV should be:
 - Deployable in a private/on-premises environment.
 - Useful with partial telemetry and mixed vendor environments.
 - Observable itself, including collector health and ingestion lag.

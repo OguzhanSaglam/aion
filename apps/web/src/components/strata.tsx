@@ -5,7 +5,7 @@ import { useWidth } from './chart.tsx';
 import { CertaintyLegend, Glyph } from './ui.tsx';
 
 /**
- * AION's main picture: a cross-section of the running system. Agents on top, the services they call
+ * Toagis XV's main picture: a cross-section of the running system. Agents on top, the services they call
  * below them, and at the bottom the machines, drawn as bays that physically hold their pods and GPUs.
  * Placement is shown by position, so lines are left for what matters: who depends on whom, and how
  * that is known.

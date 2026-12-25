@@ -72,7 +72,7 @@ export function Waterfall({ items, from, to, focus }: { items: TimelineItem[]; f
       const wait = i.queue_wait_ms ? Math.min(100, (i.queue_wait_ms / Math.max(1, i.duration_ms)) * 100) : 0;
       const isOpen = open === i.span_id;
       const outside = left + width > 78;
-      const name = i.target && i.category !== 'model' ? i.target.split('.')[0] : i.model ?? (i.attributes['aion.step.name'] as string | undefined) ?? (i.category === 'other' ? i.name : label);
+      const name = i.target && i.category !== 'model' ? i.target.split('.')[0] : i.model ?? (i.attributes['toagis.step.name'] as string | undefined) ?? (i.category === 'other' ? i.name : label);
       return <div key={i.span_id}>
         <button type="button" className="wf-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i.span_id)}>
           <span className="wf-name" style={{ paddingLeft: Math.min(depth, 6) * 13 }}>{i.status === 'error' && <Glyph tone="crit" label="Failed" />}<span className="truncate strong">{name}</span><span className="faint tiny hide-sm nowrap">{name === label ? '' : i.category === 'other' ? i.name : label}</span></span>

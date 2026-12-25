@@ -1,5 +1,5 @@
-import { ACTION_CATALOG, type ActionDefinition, type EntityKind, findAction, type PolicyDecision, type RiskLevel } from '@aion/contracts';
-import { inputErrors } from '@aion/contracts/validate';
+import { ACTION_CATALOG, type ActionDefinition, type EntityKind, findAction, type PolicyDecision, type RiskLevel } from '@toagis/contracts';
+import { inputErrors } from '@toagis/contracts/validate';
 import type { Row, TenantTx } from '../db.ts';
 import { AppError, badRequest, iso, isoOrNull, newId, notFound } from '../util.ts';
 import { addIncidentEvent, getIncident } from './alerting.ts';

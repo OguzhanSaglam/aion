@@ -1,4 +1,4 @@
-import type { Role } from '@aion/contracts';
+import type { Role } from '@toagis/contracts';
 import type { Db } from '../db.ts';
 import { audit } from './audit.ts';
 import { seedRules } from './alerting.ts';

@@ -2,7 +2,7 @@
 
 Act as a senior enterprise UX designer specializing in SRE, observability and developer platforms.
 
-Design AION as a high-density but calm operations console. Follow `design/DESIGN_SYSTEM.md` and `design/UX_CONCEPTS.md`.
+Design Toagis XV as a high-density but calm operations console. Follow `design/DESIGN_SYSTEM.md` and `design/UX_CONCEPTS.md`.
 
 Create high-fidelity concepts for:
 1. Operations overview.

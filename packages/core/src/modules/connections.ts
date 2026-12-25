@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import type { Severity } from '@aion/contracts';
+import type { Severity } from '@toagis/contracts';
 import type { Db, TenantTx } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { AppError, badRequest, iso, newId, newSecret, notFound, sha256 } from '../util.ts';
@@ -8,7 +8,7 @@ import { audit } from './audit.ts';
 import type { Access } from './identity.ts';
 
 /**
- * Admins may point AION at internal addresses, since that is where monitoring runs. Cloud metadata and
+ * Admins may point Toagis XV at internal addresses, since that is where monitoring runs. Cloud metadata and
  * link-local addresses are refused, because reading them would hand out the server's own credentials.
  */
 const FORBIDDEN = [/^169\.254\./, /^0\./, /^fe[89ab][0-9a-f]:/i, /^fd00:ec2::254$/i, /^::$/, /^100\.100\.100\.200$/, /^::ffff:(169\.254\.|0\.|100\.100\.100\.200)/i, /^::ffff:a9fe:/i];
@@ -18,7 +18,7 @@ export async function checkTarget(raw: string): Promise<string> {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw badRequest('The URL must start with https:// or http://');
   if (url.username || url.password) throw badRequest('Put credentials in the token field, not in the URL');
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => { throw badRequest(`The name ${host} could not be resolved from the AION server`); })).map((a) => a.address);
+  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => { throw badRequest(`The name ${host} could not be resolved from the Toagis XV server`); })).map((a) => a.address);
   if (addresses.some((a) => FORBIDDEN.some((re) => re.test(a)))) throw badRequest('This address is not allowed');
   return url.toString().replace(/\/$/, '');
 }
@@ -73,7 +73,7 @@ export async function createChannel(db: Db, access: Access, box: SecretBox, i: {
   const name = i.name.trim();
   if (!name || name.length > 80) throw badRequest('Enter a name of up to 80 characters');
   const id = newId('chn');
-  const key = i.type === 'webhook' ? newSecret('aion_whsec') : null;
+  const key = i.type === 'webhook' ? newSecret('toagis_whsec') : null;
   await db.tenant(access.tenantId, async (tx) => {
     await tx.query('INSERT INTO notification_channels (id, tenant_id, type, name, secret, min_severity, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, tx.tenantId, i.type, name, box.seal(JSON.stringify({ url, key }), channelContext(tx.tenantId, id)), i.min_severity, access.principal.name]);
     await audit(tx, { actor: access.principal.subject, action: 'channel.create', target: id, outcome: 'success', detail: { type: i.type, name, host: new URL(url).host } });

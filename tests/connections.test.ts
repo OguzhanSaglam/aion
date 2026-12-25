@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { checkTarget, createChannel, type Db, deliverNotifications, evaluateAlerts, listChannels, loadAccess, loadConnections, queueTest, Runtime, saveConnection, SecretBox, slackBody, tick, upsertEntities } from '@aion/core';
-import { startUpstreams, type Upstreams, World } from '@aion/simulator';
+import { checkTarget, createChannel, type Db, deliverNotifications, evaluateAlerts, listChannels, loadAccess, loadConnections, queueTest, Runtime, saveConnection, SecretBox, slackBody, tick, upsertEntities } from '@toagis/core';
+import { startUpstreams, type Upstreams, World } from '@toagis/simulator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freshDb, server, twoTenants } from './helpers.ts';
 
@@ -18,7 +18,7 @@ describe('credentials at rest', () => {
     expect(box.seal('hunter2', 'a')).not.toBe(sealed);
     expect(box.open(sealed, 'a')).toBe('hunter2');
     expect(() => box.open(sealed, 'b')).toThrow('could not be decrypted');
-    expect(() => new SecretBox('t'.repeat(40)).open(sealed, 'a')).toThrow('AION_SECRET_KEY');
+    expect(() => new SecretBox('t'.repeat(40)).open(sealed, 'a')).toThrow('TOAGIS_SECRET_KEY');
   });
 });
 
@@ -65,7 +65,7 @@ describe('connections saved in the console', () => {
     const rt = await other.for(db, 'acme');
     await tick(db, 'acme', rt, { lastSync: new Map() });
     const s = await db.tenant('acme', (tx) => tx.query('SELECT id, last_error FROM adapter_status ORDER BY id'));
-    expect(s.find((r) => r.id.startsWith('kubernetes'))!.last_error).toContain('AION_SECRET_KEY');
+    expect(s.find((r) => r.id.startsWith('kubernetes'))!.last_error).toContain('TOAGIS_SECRET_KEY');
     expect(s.find((r) => r.id === 'linux')!.last_error).toBeNull();
   });
   it('gives each tenant only its own connections', async () => {
@@ -87,7 +87,7 @@ describe('notifications', () => {
     const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
     let up = false;
     const send = (async (url: string, init: RequestInit) => { calls.push({ url, body: String(init.body), headers: init.headers as Record<string, string> }); return new Response('', { status: up ? 200 : 503 }); }) as unknown as typeof fetch;
-    const at = (ms: number) => deliverNotifications(db, 'acme', { box, publicUrl: 'https://aion.example', send, now: new Date(T + ms) });
+    const at = (ms: number) => deliverNotifications(db, 'acme', { box, publicUrl: 'https://toagis.example', send, now: new Date(T + ms) });
     expect(await at(60_000)).toBe(0);
     expect(calls).toHaveLength(2);
     up = true;
@@ -95,9 +95,9 @@ describe('notifications', () => {
     expect(await at(80_000)).toBe(2);
     expect(await at(9_000_000)).toBe(0);
     const w = calls.find((c) => c.url.includes('hook'))!;
-    const [, ts, sig] = w.headers['x-aion-signature']!.match(/^t=(\d+),v1=(\w+)$/)!;
+    const [, ts, sig] = w.headers['x-toagis-signature']!.match(/^t=(\d+),v1=(\w+)$/)!;
     expect(sig).toBe(createHmac('sha256', hook.signing_key!).update(`${ts}.${w.body}`).digest('hex'));
-    expect(JSON.parse(w.body)).toMatchObject({ event: 'incident.opened', incident: { severity: 'critical', number: expect.any(Number) }, url: expect.stringContaining('https://aion.example/incidents/') });
+    expect(JSON.parse(w.body)).toMatchObject({ event: 'incident.opened', incident: { severity: 'critical', number: expect.any(Number) }, url: expect.stringContaining('https://toagis.example/incidents/') });
     const slack = JSON.parse(calls.find((c) => c.url.includes('services'))!.body).text as string;
     expect(slack).toContain('node &lt;!channel&gt;');
     expect(slack).not.toContain('<!channel>');

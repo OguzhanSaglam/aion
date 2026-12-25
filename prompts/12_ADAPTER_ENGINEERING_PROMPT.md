@@ -1,6 +1,6 @@
 # Adapter Engineering Prompt
 
-Act as an integration engineer building a new AION adapter for a named platform.
+Act as an integration engineer building a new Toagis XV adapter for a named platform.
 
 Before coding, verify the current vendor API/exporter documentation and record:
 - Supported platform and version range.

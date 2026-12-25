@@ -1,6 +1,6 @@
 # Release Readiness Prompt
 
-Review the AION repository before a public alpha release.
+Review the Toagis XV repository before a public alpha release.
 
 Check:
 - License and third-party notices.

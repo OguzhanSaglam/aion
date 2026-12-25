@@ -1,4 +1,4 @@
-import type { AdapterManifest, EdgeObservation, EntityObservation, InventoryAdapter, InventorySnapshot, MetricsBackend } from '@aion/contracts';
+import type { AdapterManifest, EdgeObservation, EntityObservation, InventoryAdapter, InventorySnapshot, MetricsBackend } from '@toagis/contracts';
 
 export const manifest: AdapterManifest = {
   type: 'linux',

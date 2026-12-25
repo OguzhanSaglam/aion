@@ -1,5 +1,5 @@
-import { applySnapshot, type Db, evaluateAlerts } from '@aion/core';
-import type { MetricsBackend } from '@aion/contracts';
+import { applySnapshot, type Db, evaluateAlerts } from '@toagis/core';
+import type { MetricsBackend } from '@toagis/contracts';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { freshDb, server, twoTenants } from './helpers.ts';
 

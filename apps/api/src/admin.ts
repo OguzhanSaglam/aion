@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
-import { ROLES, type Role } from '@aion/contracts';
+import { ROLES, type Role } from '@toagis/contracts';
 import { randomBytes } from 'node:crypto';
-import { addMember, connect, issueToken, setPassword, setupTenant } from '@aion/core';
+import { addMember, connect, issueToken, setPassword, setupTenant } from '@toagis/core';
 
 const USAGE = `Usage: npm run admin -- <command>
 
@@ -15,9 +15,9 @@ SUBJECT is "local|<email>" for password accounts and "<issuer>|<sub>" for OIDC u
 const { positionals: [command], values: v } = parseArgs({ allowPositionals: true, options: { tenant: { type: 'string' }, name: { type: 'string' }, project: { type: 'string' }, environment: { type: 'string' }, subject: { type: 'string' }, role: { type: 'string' } } });
 const need = (k: keyof typeof v) => { const x = v[k]; if (!x) { console.error(`--${k} is required\n\n${USAGE}`); process.exit(2); } return x; };
 if (!command || !['create-tenant', 'add-member', 'create-token', 'reset-password'].includes(command)) { console.error(USAGE); process.exit(2); }
-if (!process.env.AION_DATABASE_URL) throw new Error('AION_DATABASE_URL is required');
+if (!process.env.TOAGIS_DATABASE_URL) throw new Error('TOAGIS_DATABASE_URL is required');
 
-const db = await connect(process.env.AION_DATABASE_URL);
+const db = await connect(process.env.TOAGIS_DATABASE_URL);
 if (command === 'create-tenant') {
   await setupTenant(db, { id: need('tenant'), name: need('name'), projects: [{ id: need('project'), name: need('project'), environments: [{ id: need('environment'), name: need('environment') }] }] });
   console.log(`Organization ${v.tenant} is ready.`);

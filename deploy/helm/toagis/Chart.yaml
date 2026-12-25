@@ -1,5 +1,5 @@
 apiVersion: v2
-name: aion
+name: toagis
 description: Agent-centric observability and operations
 type: application
 version: 0.1.0

@@ -54,7 +54,7 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
   let n = 0;
   let t = start;
   let failure: { type: string; message: string } | null = null;
-  const runIdentity = (id: string, agent: string): Record<string, Attr> => ({ 'aion.run.id': id, 'aion.agent.id': agent, 'aion.agent.name': agent, ...(a.version ? { 'aion.agent.version': a.version } : {}) });
+  const runIdentity = (id: string, agent: string): Record<string, Attr> => ({ 'toagis.run.id': id, 'toagis.agent.id': agent, 'toagis.agent.name': agent, ...(a.version ? { 'toagis.agent.version': a.version } : {}) });
   let identity = runIdentity(runId, a.id);
   const span = (parent: string | undefined, name: string, from: number, end: number, attrs: Record<string, Attr>, error?: Span['error']): string => {
     const spanId = hex(`${seed}:s${n++}`, 16);
@@ -69,7 +69,7 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
     const work = (900 + r(`m${n}`) * 1300) * (o.weight ?? 1) * (1 + s * 0.35);
     const timedOut = queue > 12_600;
     const end = t + (timedOut ? 15_000 : queue + work);
-    const id = span(parent, 'gen_ai.request', t, end, { ...QWEN, 'gen_ai.operation.name': 'chat', 'aion.model.queue_wait_ms': Math.round(timedOut ? 15_000 : queue),
+    const id = span(parent, 'gen_ai.request', t, end, { ...QWEN, 'gen_ai.operation.name': 'chat', 'toagis.model.queue_wait_ms': Math.round(timedOut ? 15_000 : queue),
       ...(timedOut ? {} : { 'gen_ai.usage.input_tokens': Math.round(o.input * (0.8 + r(`i${n}`) * 0.5)), 'gen_ai.usage.output_tokens': Math.round(o.output * (0.7 + r(`o${n}`) * 0.7)), 'gen_ai.response.time_to_first_chunk': (queue + 180) / 1000 }) },
     timedOut ? { type: 'timeout', message: 'Model request exceeded the 15 s client timeout' } : undefined);
     if (timedOut) logs.push({ traceId, spanId: id, at: end, severity: 'ERROR', number: 17, body: 'model request timed out after 15000 ms, endpoint=qwen-prod.serving.svc.cluster.local:8000' });
@@ -80,7 +80,7 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
   const modelWithRetry = (parent: string, o: { input: number; output: number; weight?: number }): boolean => {
     if (model(parent, o)) return true;
     const wait = 800 + r(`b${n}`) * 700;
-    span(parent, 'agent.retry', t, t + wait, { 'aion.retry.attempt': 1 });
+    span(parent, 'agent.retry', t, t + wait, { 'toagis.retry.attempt': 1 });
     t += wait;
     if (model(parent, o)) return true;
     failure = { type: 'timeout', message: 'Model request exceeded the 15 s client timeout' };
@@ -88,14 +88,14 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
   };
   const embed = (parent: string) => {
     const m = span(parent, 'agent.memory.retrieve', t, t + 190, {});
-    span(m, 'gen_ai.request', t + 5, t + 65, { ...EMBED, 'gen_ai.operation.name': 'embeddings', 'gen_ai.usage.input_tokens': 120, 'gen_ai.usage.output_tokens': 0, 'aion.model.queue_wait_ms': 3 });
+    span(m, 'gen_ai.request', t + 5, t + 65, { ...EMBED, 'gen_ai.operation.name': 'embeddings', 'gen_ai.usage.input_tokens': 120, 'gen_ai.usage.output_tokens': 0, 'toagis.model.queue_wait_ms': 3 });
     t += 190;
   };
   const search = (parent: string): boolean => {
     const target = w.podsOf('mcp-search', t)[0];
     const up = target !== undefined && w.nodeUp(target.node, t) && t - target.from > 40_000;
     const took = up ? 260 + r(`s${n}`) * 500 : 5000;
-    const id = span(parent, 'mcp.call', t, t + took, { 'mcp.method.name': 'tools/call', 'gen_ai.tool.name': 'web_search', 'aion.mcp.server': 'mcp-search', 'server.address': 'mcp-search.agents.svc.cluster.local', 'server.port': 8080 }, up ? undefined : { type: 'connection_error', message: 'No healthy backend for mcp-search.agents' });
+    const id = span(parent, 'mcp.call', t, t + took, { 'mcp.method.name': 'tools/call', 'gen_ai.tool.name': 'web_search', 'toagis.mcp.server': 'mcp-search', 'server.address': 'mcp-search.agents.svc.cluster.local', 'server.port': 8080 }, up ? undefined : { type: 'connection_error', message: 'No healthy backend for mcp-search.agents' });
     if (up) {
       server.push({ pod: target, spans: [
         { traceId, spanId: hex(`${seed}:db${n}`, 16), parentSpanId: id, name: 'SELECT documents', start: t + 40, end: t + 40 + took * 0.4, attrs: { 'db.system.name': 'postgresql', 'server.address': 'postgres.data.svc.cluster.local', 'server.port': 5432, 'db.query.text': 'SELECT body FROM documents WHERE owner = 42' } },
@@ -114,7 +114,7 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
     const s0 = t;
     const plan = hex(`${seed}:plan`, 16);
     const ok = modelWithRetry(plan, { input: 1400, output: 220 });
-    spans.push({ traceId, spanId: plan, parentSpanId: root, name: 'agent.step', start: s0, end: t + 40, attrs: { ...identity, 'aion.step.name': 'plan' } });
+    spans.push({ traceId, spanId: plan, parentSpanId: root, name: 'agent.step', start: s0, end: t + 40, attrs: { ...identity, 'toagis.step.name': 'plan' } });
     t += 40;
     if (ok) {
       gap();
@@ -126,13 +126,13 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
           const handoff = hex(`${seed}:handoff`, 16);
           const childRoot = hex(`${seed}:childroot`, 16);
           const parentIdentity = identity;
-          identity = { ...runIdentity(childId, 'citation-checker'), 'aion.parent_run.id': runId };
+          identity = { ...runIdentity(childId, 'citation-checker'), 'toagis.parent_run.id': runId };
           const fine = modelWithRetry(childRoot, { input: 2100, output: 180 });
           if (fine) tool(childRoot, 'fetch_url', 420);
           const childFailure = failure as { type: string; message: string } | null;
-          spans.push({ traceId, spanId: childRoot, parentSpanId: handoff, name: 'agent.run', start: childStart + 20, end: t, attrs: { ...identity, 'aion.outcome': fine ? 'success' : 'failed', ...(childFailure ? { 'error.type': childFailure.type } : {}) }, ...(childFailure ? { error: childFailure } : {}) });
+          spans.push({ traceId, spanId: childRoot, parentSpanId: handoff, name: 'agent.run', start: childStart + 20, end: t, attrs: { ...identity, 'toagis.outcome': fine ? 'success' : 'failed', ...(childFailure ? { 'error.type': childFailure.type } : {}) }, ...(childFailure ? { error: childFailure } : {}) });
           identity = parentIdentity;
-          spans.push({ traceId, spanId: handoff, parentSpanId: root, name: 'agent.handoff', start: childStart, end: t + 15, attrs: { ...identity, 'aion.handoff.target': 'citation-checker' } });
+          spans.push({ traceId, spanId: handoff, parentSpanId: root, name: 'agent.handoff', start: childStart, end: t + 15, attrs: { ...identity, 'toagis.handoff.target': 'citation-checker' } });
           t += 15;
           failure = null;
         }
@@ -163,9 +163,9 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
   }
   gap();
   const f = failure as { type: string; message: string } | null;
-  spans.push({ traceId, spanId: root, name: 'agent.run', start, end: t, attrs: { ...identity, 'aion.outcome': f ? 'failed' : 'success', ...(f ? { 'error.type': f.type } : {}) }, ...(f ? { error: f } : {}) });
+  spans.push({ traceId, spanId: root, name: 'agent.run', start, end: t, attrs: { ...identity, 'toagis.outcome': f ? 'failed' : 'success', ...(f ? { 'error.type': f.type } : {}) }, ...(f ? { error: f } : {}) });
 
-  const emissions: Emission[] = [{ at: start + 1, project: a.project, resource, logs: [], spans: [{ traceId, spanId: hex(`${seed}:started`, 16), parentSpanId: root, name: 'agent.run.started', start, end: start, attrs: { ...identity, 'aion.run.status': 'running' } }] }];
+  const emissions: Emission[] = [{ at: start + 1, project: a.project, resource, logs: [], spans: [{ traceId, spanId: hex(`${seed}:started`, 16), parentSpanId: root, name: 'agent.run.started', start, end: start, attrs: { ...identity, 'toagis.run.status': 'running' } }] }];
   // Exporters flush every few seconds, which is what lets an unfinished run show progress.
   for (const group of Map.groupBy(spans, (s) => Math.ceil(s.end / 5000) * 5000)) emissions.push({ at: group[0], project: a.project, resource, spans: group[1], logs: logs.filter((l) => Math.ceil(l.at / 5000) * 5000 === group[0]) });
   for (const s of server) emissions.push({ at: Math.ceil(Math.max(...s.spans.map((x) => x.end)) / 5000) * 5000, project: a.project, resource: podResource(s.pod), spans: s.spans, logs: [] });
@@ -177,6 +177,6 @@ function simulateRun(w: World, a: Agent, start: number, seed: string, node?: str
 const kv = (o: Record<string, Attr>) => Object.entries(o).map(([key, v]) => ({ key, value: typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { boolValue: v } : Number.isInteger(v) ? { intValue: String(v) } : { doubleValue: v } }));
 const nano = (ms: number) => (BigInt(Math.round(ms * 1000)) * 1000n).toString();
 
-export const toOtlpTraces = (e: Emission) => ({ resourceSpans: [{ resource: { attributes: kv(e.resource) }, scopeSpans: [{ scope: { name: 'aion-simulator' }, spans: e.spans.map((s) => ({
+export const toOtlpTraces = (e: Emission) => ({ resourceSpans: [{ resource: { attributes: kv(e.resource) }, scopeSpans: [{ scope: { name: 'toagis-simulator' }, spans: e.spans.map((s) => ({
   traceId: s.traceId, spanId: s.spanId, ...(s.parentSpanId ? { parentSpanId: s.parentSpanId } : {}), name: s.name, startTimeUnixNano: nano(s.start), endTimeUnixNano: nano(s.end), attributes: kv(s.attrs), status: s.error ? { code: 2, message: s.error.message } : { code: 0 } })) }] }] });
 export const toOtlpLogs = (e: Emission) => ({ resourceLogs: [{ resource: { attributes: kv(e.resource) }, scopeLogs: [{ logRecords: e.logs.map((l) => ({ timeUnixNano: nano(l.at), severityText: l.severity, severityNumber: l.number, body: { stringValue: l.body }, traceId: l.traceId, spanId: l.spanId })) }] }] });

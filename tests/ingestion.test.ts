@@ -1,6 +1,6 @@
-import { decodeLogs, decodeTraces } from '@aion/adapter-opentelemetry';
-import { contractErrors } from '@aion/contracts/validate';
-import { applyRetention, applySnapshot, type Db, getRunDetail, graphQuery, type IngestScope, ingestLogs, ingestTraces, listEntities, listRuns, markQuietRuns, RateLimiter, retryPlacement } from '@aion/core';
+import { decodeLogs, decodeTraces } from '@toagis/adapter-opentelemetry';
+import { contractErrors } from '@toagis/contracts/validate';
+import { applyRetention, applySnapshot, type Db, getRunDetail, graphQuery, type IngestScope, ingestLogs, ingestTraces, listEntities, listRuns, markQuietRuns, RateLimiter, retryPlacement } from '@toagis/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buf, freshDb, otlp, type TestSpan, TRACE, twoTenants } from './helpers.ts';
 
@@ -15,10 +15,10 @@ afterAll(() => db.close());
 
 const send = (scope: IngestScope, spans: TestSpan[], resource: Record<string, string> = {}, at = now) => ingestTraces(db, scope, decodeTraces(buf(otlp(spans, resource)), 'application/json'), at);
 const detail = (id: string, projects: string[] | null = null) => db.tenant('acme', (tx) => getRunDetail(tx, id, projects, now));
-const RUN = { 'aion.run.id': 'r1', 'aion.agent.id': 'a1', 'aion.agent.name': 'Agent One' };
+const RUN = { 'toagis.run.id': 'r1', 'toagis.agent.id': 'a1', 'toagis.agent.name': 'Agent One' };
 const CALL = { ...RUN, 'gen_ai.operation.name': 'chat', 'gen_ai.provider.name': 'p', 'gen_ai.request.model': 'm1', 'server.address': 'llm.svc', 'server.port': 80 };
 const basic: TestSpan[] = [
-  { id: '1', name: 'agent.run', start: T, end: T + 5000, attrs: { ...RUN, 'aion.outcome': 'success' } },
+  { id: '1', name: 'agent.run', start: T, end: T + 5000, attrs: { ...RUN, 'toagis.outcome': 'success' } },
   { id: '2', parent: '1', name: 'gen_ai.request', start: T + 100, end: T + 2100, attrs: { ...CALL, 'gen_ai.usage.input_tokens': 1000, 'gen_ai.usage.output_tokens': 500 } },
   { id: '3', parent: '1', name: 'agent.tool.call', start: T + 2200, end: T + 2700, attrs: { 'gen_ai.tool.name': 'search' } },
 ];
@@ -50,7 +50,7 @@ describe('run projection', () => {
     expect(d.missing).toContain('Token counts for 1 of 2 model calls');
   });
   it('shows an unfinished run as running, then unknown once it goes quiet', async () => {
-    await send(s.alpha.scope, [{ id: '9', parent: '1', name: 'agent.run.started', start: T, end: T, attrs: { ...RUN, 'aion.run.status': 'waiting_model' } }]);
+    await send(s.alpha.scope, [{ id: '9', parent: '1', name: 'agent.run.started', start: T, end: T, attrs: { ...RUN, 'toagis.run.status': 'waiting_model' } }]);
     expect((await detail('r1')).run).toMatchObject({ status: 'waiting_model', ended_at: null, input_tokens: null });
     await db.tenant('acme', (tx) => markQuietRuns(tx, new Date(T + 1_000_000)));
     expect((await detail('r1')).run.status).toBe('waiting_model');
@@ -120,20 +120,20 @@ describe('placement', () => {
 
 describe('ingestion boundaries', () => {
   it('refuses a payload that claims another tenant, and records why', async () => {
-    const r = await send(s.alpha.scope, [{ ...basic[0]!, attrs: { ...RUN, 'aion.tenant_id': 'umbrella' } }]);
-    expect(r).toMatchObject({ accepted: 0, rejected: 1, message: 'aion.tenant_id does not match the token (1)' });
+    const r = await send(s.alpha.scope, [{ ...basic[0]!, attrs: { ...RUN, 'toagis.tenant_id': 'umbrella' } }]);
+    expect(r).toMatchObject({ accepted: 0, rejected: 1, message: 'toagis.tenant_id does not match the token (1)' });
     expect(await db.tenant('acme', (tx) => tx.query('SELECT reason FROM dead_letters'))).toHaveLength(1);
   });
   it('does not let one project take over or read another project\'s run', async () => {
     await send(s.alpha.scope, basic);
-    await send(s.beta.scope, [{ id: '7', name: 'agent.run', start: T, end: T + 1, attrs: { ...RUN, 'aion.agent.name': 'Hijack' } }]);
-    await send(s.beta.scope, [{ ...basic[0]!, attrs: { ...RUN, 'aion.agent.name': 'Hijack' } }]);
+    await send(s.beta.scope, [{ id: '7', name: 'agent.run', start: T, end: T + 1, attrs: { ...RUN, 'toagis.agent.name': 'Hijack' } }]);
+    await send(s.beta.scope, [{ ...basic[0]!, attrs: { ...RUN, 'toagis.agent.name': 'Hijack' } }]);
     expect((await detail('r1')).agent_name).toBe('Agent One');
     await expect(detail('r1', ['beta'])).rejects.toThrow('Run not found');
   });
   it('keeps the same run id in two tenants apart', async () => {
     await send(s.alpha.scope, basic);
-    await send(s.foreign.scope, [{ ...basic[0]!, attrs: { ...RUN, 'aion.agent.name': 'Theirs' } }]);
+    await send(s.foreign.scope, [{ ...basic[0]!, attrs: { ...RUN, 'toagis.agent.name': 'Theirs' } }]);
     expect((await detail('r1')).agent_name).toBe('Agent One');
     expect((await db.tenant('umbrella', (tx) => getRunDetail(tx, 'r1', null, now))).agent_name).toBe('Theirs');
   });
@@ -156,7 +156,7 @@ describe('ingestion boundaries', () => {
 });
 
 it('pages through runs without gaps or repeats', async () => {
-  await send(s.alpha.scope, Array.from({ length: 7 }, (_, i) => ({ id: `${i + 1}`, name: 'agent.run', trace: `${i + 1}`.repeat(32), start: T + (i % 3), end: T + 100, attrs: { ...RUN, 'aion.run.id': `p${i}` } })));
+  await send(s.alpha.scope, Array.from({ length: 7 }, (_, i) => ({ id: `${i + 1}`, name: 'agent.run', trace: `${i + 1}`.repeat(32), start: T + (i % 3), end: T + 100, attrs: { ...RUN, 'toagis.run.id': `p${i}` } })));
   const seen: string[] = [];
   let cursor: string | undefined;
   do {
@@ -168,7 +168,7 @@ it('pages through runs without gaps or repeats', async () => {
 });
 
 it('connects delegated runs so that impact crosses them', async () => {
-  await send(s.alpha.scope, [...basic, { id: '5', parent: '1', name: 'agent.run', start: T + 3000, end: T + 4000, attrs: { 'aion.run.id': 'child', 'aion.agent.id': 'a2', 'aion.agent.name': 'Child', 'aion.parent_run.id': 'r1' } }]);
+  await send(s.alpha.scope, [...basic, { id: '5', parent: '1', name: 'agent.run', start: T + 3000, end: T + 4000, attrs: { 'toagis.run.id': 'child', 'toagis.agent.id': 'a2', 'toagis.agent.name': 'Child', 'toagis.parent_run.id': 'r1' } }]);
   const child = (await detail('child')).entity_id;
   const g = await db.tenant('acme', (tx) => graphQuery(tx, child, window, 'dependents', null));
   expect(g.nodes.map((n) => n.external_ids.run_id)).toEqual(['r1']);

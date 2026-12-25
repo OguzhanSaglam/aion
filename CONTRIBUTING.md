@@ -1,10 +1,10 @@
-# Contributing to AION
+# Contributing to Toagis XV
 
 Thanks for your interest.
 
 ## Before opening an issue
 - Search existing issues and discussions.
-- Include the AION version/commit, deployment mode and relevant adapter version.
+- Include the Toagis XV version/commit, deployment mode and relevant adapter version.
 - Remove secrets, customer identifiers and sensitive telemetry from logs.
 
 ## Pull requests

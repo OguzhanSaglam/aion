@@ -1,5 +1,5 @@
-import type { Entity, EntityKind, Relationship, RelationshipType } from '@aion/contracts';
-import { type Direction, type ReachedPath, traverse } from '@aion/graph';
+import type { Entity, EntityKind, Relationship, RelationshipType } from '@toagis/contracts';
+import { type Direction, type ReachedPath, traverse } from '@toagis/graph';
 import type { TenantTx } from '../db.ts';
 import { iso, type Window } from '../util.ts';
 import { getEntities, loadEdges, type ProjectScope } from './inventory.ts';

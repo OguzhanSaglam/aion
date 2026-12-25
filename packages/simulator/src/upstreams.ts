@@ -4,7 +4,7 @@ import { CLUSTER, GPUS, MIN, NODES, SERVICES, uid, type World } from './world.ts
 
 /**
  * Stand-ins for a Kubernetes API server and a Prometheus server, so the demo and tests go through the
- * real adapters over HTTP. The Prometheus side recognizes the queries in AION's metric catalog; it is
+ * real adapters over HTTP. The Prometheus side recognizes the queries in Toagis XV's metric catalog; it is
  * not a PromQL engine and cannot be used to check PromQL syntax.
  */
 export interface Upstreams { url: string; close: () => Promise<void>; setClock: (f: () => number) => void; failKubernetes: (on: boolean) => void; requests: { method: string; path: string }[] }

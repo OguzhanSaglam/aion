@@ -1,4 +1,4 @@
-"""AION SDK: reports agent runs as OpenTelemetry spans. Prompts, responses and payloads are never recorded."""
+"""Toagis XV SDK: reports agent runs as OpenTelemetry spans. Prompts, responses and payloads are never recorded."""
 from __future__ import annotations
 
 import os
@@ -25,7 +25,7 @@ _ENV_RESOURCE = {
 }
 _provider: TracerProvider | None = None
 _exporter: _Exporter | None = None
-_CURRENT = otel_context.create_key("aion-run")
+_CURRENT = otel_context.create_key("toagis-run")
 
 
 class _Exporter(OTLPSpanExporter):
@@ -57,7 +57,7 @@ def _where() -> dict[str, str]:
 
 
 def init(endpoint: str, token: str, service: str = "agent", resource: Mapping[str, str] | None = None) -> None:
-    """Sends spans to an AION server or to an OpenTelemetry Collector in front of it."""
+    """Sends spans to a Toagis XV server or to an OpenTelemetry Collector in front of it."""
     if token and endpoint.startswith("http://") and not any(h in endpoint for h in ("localhost", "127.0.0.1", ".svc")):
         import warnings
         warnings.warn("The ingest token is sent over plain http. Use https.", stacklevel=2)
@@ -93,8 +93,8 @@ def flush(timeout_seconds: float = 10) -> bool:
 
 def _tracer() -> trace.Tracer:
     if _provider is None:
-        raise RuntimeError("Call aion.init(...) or aion.use(...) first")
-    return _provider.get_tracer("aion-sdk-python", __version__)
+        raise RuntimeError("Call toagis.init(...) or toagis.use(...) first")
+    return _provider.get_tracer("toagis-sdk-python", __version__)
 
 
 def _fail(span: Span, error: BaseException) -> None:
@@ -121,7 +121,7 @@ class Call:
 
     def queue_wait(self, seconds: float) -> None:
         """Time the server reports the request spent waiting, if it tells you."""
-        self._span.set_attribute("aion.model.queue_wait_ms", max(0.0, seconds * 1000))
+        self._span.set_attribute("toagis.model.queue_wait_ms", max(0.0, seconds * 1000))
 
 
 class Run:
@@ -141,7 +141,7 @@ class Run:
 
     @contextmanager
     def step(self, name: str) -> Iterator[None]:
-        with self._child("agent.step", {"aion.step.name": name}):
+        with self._child("agent.step", {"toagis.step.name": name}):
             yield
 
     @contextmanager
@@ -161,7 +161,7 @@ class Run:
 
     @contextmanager
     def mcp_call(self, server: str, tool: str, endpoint: str | None = None, port: int | None = None) -> Iterator[Call]:
-        attributes: dict[str, str | int | float] = {"mcp.method.name": "tools/call", "aion.mcp.server": server, "gen_ai.tool.name": tool}
+        attributes: dict[str, str | int | float] = {"mcp.method.name": "tools/call", "toagis.mcp.server": server, "gen_ai.tool.name": tool}
         if endpoint:
             attributes["server.address"] = endpoint
         if port:
@@ -171,25 +171,25 @@ class Run:
 
     def retry_wait(self, seconds: float, attempt: int) -> None:
         """Sleeps before a retry and records the wait as back-off, not as unexplained time."""
-        with self._child("agent.retry", {"aion.retry.attempt": attempt}):
+        with self._child("agent.retry", {"toagis.retry.attempt": attempt}):
             time.sleep(seconds)
 
     @contextmanager
     def delegate(self, agent: str, version: str | None = None) -> Iterator[Run]:
         """Hands work to another agent in this process. It becomes a child run."""
-        with self._child("agent.handoff", {"aion.handoff.target": agent}):
+        with self._child("agent.handoff", {"toagis.handoff.target": agent}):
             with run(agent=agent, version=version) as child:
                 yield child
 
     def headers(self) -> dict[str, str]:
         """Headers that carry this run to another service, so its run is linked as a child."""
         from opentelemetry.propagate import inject
-        carrier: dict[str, str] = {"x-aion-parent-run": self.id}
+        carrier: dict[str, str] = {"x-toagis-parent-run": self.id}
         inject(carrier)
         return carrier
 
     def cancel(self) -> None:
-        self._span.set_attribute("aion.outcome", "cancelled")
+        self._span.set_attribute("toagis.outcome", "cancelled")
 
 
 @contextmanager
@@ -198,24 +198,24 @@ def run(agent: str, version: str | None = None, run_id: str | None = None, name:
     parent = otel_context.get_value(_CURRENT)
     parent_id = parent_run_id or (parent.id if isinstance(parent, Run) else None)
     ident = run_id or f"run-{uuid.uuid4().hex[:16]}"
-    identity = {"aion.run.id": ident, "aion.agent.id": agent, "aion.agent.name": name or agent}
+    identity = {"toagis.run.id": ident, "toagis.agent.id": agent, "toagis.agent.name": name or agent}
     if version:
-        identity["aion.agent.version"] = version
-    attributes = {**identity, "gen_ai.operation.name": "invoke_agent", **({"aion.parent_run.id": parent_id} if parent_id else {})}
+        identity["toagis.agent.version"] = version
+    attributes = {**identity, "gen_ai.operation.name": "invoke_agent", **({"toagis.parent_run.id": parent_id} if parent_id else {})}
     tracer = _tracer()
     with tracer.start_as_current_span("agent.run", attributes=attributes, record_exception=False, set_status_on_exception=False) as span:
         # A span is only sent when it ends. This one ends at once and announces the run.
-        tracer.start_span("agent.run.started", attributes={**identity, "aion.run.status": "running"}).end()
+        tracer.start_span("agent.run.started", attributes={**identity, "toagis.run.status": "running"}).end()
         current = Run(span, ident, identity)
         token = otel_context.attach(otel_context.set_value(_CURRENT, current))
         try:
             yield current
         except BaseException as error:
             _fail(span, error)
-            span.set_attribute("aion.outcome", "cancelled" if isinstance(error, (KeyboardInterrupt, GeneratorExit)) else "failed")
+            span.set_attribute("toagis.outcome", "cancelled" if isinstance(error, (KeyboardInterrupt, GeneratorExit)) else "failed")
             raise
         else:
-            if "aion.outcome" not in (getattr(span, "attributes", None) or {}):
-                span.set_attribute("aion.outcome", "success")
+            if "toagis.outcome" not in (getattr(span, "attributes", None) or {}):
+                span.set_attribute("toagis.outcome", "success")
         finally:
             otel_context.detach(token)

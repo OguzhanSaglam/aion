@@ -1,10 +1,10 @@
--- AION schema. Every tenant-owned table carries tenant_id and a row-level security policy, so a
+-- Toagis XV schema. Every tenant-owned table carries tenant_id and a row-level security policy, so a
 -- query that forgets its tenant filter returns nothing instead of another tenant's rows.
 
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aion_app') THEN CREATE ROLE aion_app NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'toagis_app') THEN CREATE ROLE toagis_app NOLOGIN; END IF;
 END $$;
-DO $$ BEGIN EXECUTE format('GRANT aion_app TO %I', current_user); END $$;
+DO $$ BEGIN EXECUTE format('GRANT toagis_app TO %I', current_user); END $$;
 
 CREATE TABLE tenants (
   id text PRIMARY KEY,
@@ -240,18 +240,18 @@ BEGIN
     'agent_runs','spans','run_logs','changes','alert_rules','incidents','alerts','incident_events','investigations','policies',
     'action_requests','adapter_status','ingest_stats','dead_letters','outbox','audit_events'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('CREATE POLICY tenant_isolation ON %I TO aion_app USING (tenant_id = current_setting(''aion.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''aion.tenant_id'', true))', t);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO aion_app', t);
+    EXECUTE format('CREATE POLICY tenant_isolation ON %I TO toagis_app USING (tenant_id = current_setting(''toagis.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''toagis.tenant_id'', true))', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO toagis_app', t);
   END LOOP;
 END $$;
-REVOKE UPDATE, DELETE ON audit_events FROM aion_app;
-REVOKE ALL ON ingest_tokens FROM aion_app;
-GRANT SELECT (id, tenant_id, project_id, environment_id, name, created_at, revoked_at) ON ingest_tokens TO aion_app;
+REVOKE UPDATE, DELETE ON audit_events FROM toagis_app;
+REVOKE ALL ON ingest_tokens FROM toagis_app;
+GRANT SELECT (id, tenant_id, project_id, environment_id, name, created_at, revoked_at) ON ingest_tokens TO toagis_app;
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON tenants TO aion_app USING (id = current_setting('aion.tenant_id', true));
-GRANT SELECT ON tenants TO aion_app;
-GRANT UPDATE (read_only_mode, span_retention_days, entity_retention_days, pricing) ON tenants TO aion_app;
+CREATE POLICY tenant_isolation ON tenants TO toagis_app USING (id = current_setting('toagis.tenant_id', true));
+GRANT SELECT ON tenants TO toagis_app;
+GRANT UPDATE (read_only_mode, span_retention_days, entity_retention_days, pricing) ON tenants TO toagis_app;
 DO $$ BEGIN
-  EXECUTE format('GRANT USAGE ON SCHEMA %I TO aion_app', current_schema());
-  EXECUTE format('GRANT USAGE ON ALL SEQUENCES IN SCHEMA %I TO aion_app', current_schema());
+  EXECUTE format('GRANT USAGE ON SCHEMA %I TO toagis_app', current_schema());
+  EXECUTE format('GRANT USAGE ON ALL SEQUENCES IN SCHEMA %I TO toagis_app', current_schema());
 END $$;

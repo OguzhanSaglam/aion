@@ -15,7 +15,7 @@ export interface AdapterManifest {
   limitations: string[];
 }
 
-/** An entity as an adapter saw it. The registry resolves it to a stable AION id by (kind, natural_key). */
+/** An entity as an adapter saw it. The registry resolves it to a stable Toagis XV id by (kind, natural_key). */
 export interface EntityObservation {
   kind: EntityKind;
   natural_key: string;

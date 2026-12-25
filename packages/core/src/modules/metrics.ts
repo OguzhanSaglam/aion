@@ -1,5 +1,5 @@
-import { METRICS, type MetricDefinition, type MetricSelector, metricsForKind } from '@aion/adapter-prometheus';
-import type { Entity, EntityKind, MetricSeries, MetricsBackend } from '@aion/contracts';
+import { METRICS, type MetricDefinition, type MetricSelector, metricsForKind } from '@toagis/adapter-prometheus';
+import type { Entity, EntityKind, MetricSeries, MetricsBackend } from '@toagis/contracts';
 import type { Db, TenantTx } from '../db.ts';
 import { badRequest, clamp, iso, type Window } from '../util.ts';
 import { backingPods } from './correlation.ts';

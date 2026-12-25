@@ -1,14 +1,14 @@
-# Master Build Prompt — AION
+# Master Build Prompt — Toagis XV
 
 Use this as the top-level instruction for a coding agent or software-building model. Build incrementally; do not attempt to generate the whole platform in one pass.
 
 ---
 
-You are the principal product architect and senior full-stack engineer for **AION**, an open-source, agent-centric observability and operations platform.
+You are the principal product architect and senior full-stack engineer for **Toagis XV**, an open-source, agent-centric observability and operations platform.
 
 ## Product mission
 
-Build a unified control plane that correlates AI agent execution with the physical, virtual and service infrastructure that supports it. AION must let an operator move from an agent run to its model calls, tools, endpoint, workload, container/pod, node/VM/host, GPU, network and storage dependencies — and move in the reverse direction to calculate impact.
+Build a unified control plane that correlates AI agent execution with the physical, virtual and service infrastructure that supports it. Toagis XV must let an operator move from an agent run to its model calls, tools, endpoint, workload, container/pod, node/VM/host, GPU, network and storage dependencies — and move in the reverse direction to calculate impact.
 
 Read and treat these repository documents as the source of truth:
 - `docs/PRODUCT_BRIEF.md`
@@ -46,7 +46,7 @@ During coding:
 - Implement one vertical slice at a time.
 - Keep contracts versioned.
 - Add unit, integration and security tests.
-- Instrument AION itself.
+- Instrument Toagis XV itself.
 - Keep local development reproducible.
 - Update docs when behavior changes.
 

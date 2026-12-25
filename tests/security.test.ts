@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
-import { decodeTraces } from '@aion/adapter-opentelemetry';
-import { applySnapshot, audit, decide, type Db, ingestTraces, verifyAudit } from '@aion/core';
-import { ACTION_CATALOG, findAction } from '@aion/contracts';
+import { decodeTraces } from '@toagis/adapter-opentelemetry';
+import { applySnapshot, audit, decide, type Db, ingestTraces, verifyAudit } from '@toagis/core';
+import { ACTION_CATALOG, findAction } from '@toagis/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../apps/api/src/config.ts';
 import { buf, freshDb, otlp, server, twoTenants } from './helpers.ts';
@@ -11,7 +11,7 @@ let s: Awaited<ReturnType<typeof twoTenants>>;
 let api: Awaited<ReturnType<typeof server>>;
 let as: Record<'admin' | 'operator' | 'approver' | 'viewer' | 'auditor' | 'beta-only' | 'outsider', Awaited<ReturnType<typeof api.login>>>;
 const now = Date.now();
-const run = (id: string, agent: string, trace: string) => otlp([{ id: '1', trace, name: 'agent.run', start: now - 5000, end: now - 1000, attrs: { 'aion.run.id': id, 'aion.agent.id': agent, 'aion.agent.name': agent }, error: 'x' }], { 'k8s.pod.uid': `pod-${id}`, 'k8s.pod.name': `pod-${id}` });
+const run = (id: string, agent: string, trace: string) => otlp([{ id: '1', trace, name: 'agent.run', start: now - 5000, end: now - 1000, attrs: { 'toagis.run.id': id, 'toagis.agent.id': agent, 'toagis.agent.name': agent }, error: 'x' }], { 'k8s.pod.uid': `pod-${id}`, 'k8s.pod.name': `pod-${id}` });
 let ids: { workload: string; node: string; alphaRun: string };
 
 beforeAll(async () => {
@@ -32,15 +32,15 @@ const GETS = () => ['/context', '/overview', '/topology', '/runs', '/runs/facets
 
 describe('authentication', () => {
   it('refuses every API route without a session', async () => {
-    for (const url of GETS()) expect((await api.app.inject({ url: `/api/v1${url}`, headers: { 'x-aion-tenant': 'acme' } })).statusCode, url).toBe(401);
+    for (const url of GETS()) expect((await api.app.inject({ url: `/api/v1${url}`, headers: { 'x-toagis-tenant': 'acme' } })).statusCode, url).toBe(401);
   });
-  it('refuses a forged session', async () => { expect((await api.app.inject({ url: '/api/v1/me', cookies: { aion_session: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4IiwidHlwIjoic2Vzc2lvbiJ9.' } })).statusCode).toBe(401); });
-  it('needs the anti-CSRF header for writes', async () => { expect((await as.admin('PUT', '/api/v1/settings/read-only', { body: { enabled: false }, headers: { 'x-aion-request': '0' } })).json()).toMatchObject({ error: { code: 'csrf' } }); });
+  it('refuses a forged session', async () => { expect((await api.app.inject({ url: '/api/v1/me', cookies: { toagis_session: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4IiwidHlwIjoic2Vzc2lvbiJ9.' } })).statusCode).toBe(401); });
+  it('needs the anti-CSRF header for writes', async () => { expect((await as.admin('PUT', '/api/v1/settings/read-only', { body: { enabled: false }, headers: { 'x-toagis-request': '0' } })).json()).toMatchObject({ error: { code: 'csrf' } }); });
   it('will not start with unsafe settings in production', () => {
-    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_AUTH_MODE: 'dev', NODE_ENV: 'production' })).toThrow('refused');
-    expect(() => loadConfig({ AION_DATABASE_URL: 'x' })).toThrow('AION_SECRET_KEY');
-    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_SECRET_KEY: 'short' })).toThrow('32 characters');
-    expect(() => loadConfig({ AION_DATABASE_URL: 'x', AION_SECRET_KEY: 'k'.repeat(32), NODE_ENV: 'production', AION_PUBLIC_URL: 'http://aion.example.com' })).toThrow('must be https');
+    expect(() => loadConfig({ TOAGIS_DATABASE_URL: 'x', TOAGIS_AUTH_MODE: 'dev', NODE_ENV: 'production' })).toThrow('refused');
+    expect(() => loadConfig({ TOAGIS_DATABASE_URL: 'x' })).toThrow('TOAGIS_SECRET_KEY');
+    expect(() => loadConfig({ TOAGIS_DATABASE_URL: 'x', TOAGIS_SECRET_KEY: 'short' })).toThrow('32 characters');
+    expect(() => loadConfig({ TOAGIS_DATABASE_URL: 'x', TOAGIS_SECRET_KEY: 'k'.repeat(32), NODE_ENV: 'production', TOAGIS_PUBLIC_URL: 'http://toagis.example.com' })).toThrow('must be https');
   });
   it('sends defensive headers', async () => { expect((await api.app.inject({ url: '/healthz' })).headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'content-security-policy': expect.stringContaining("frame-ancestors 'none'") }); });
 });
@@ -158,7 +158,7 @@ describe('OTLP endpoint', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json().partialSuccess.rejectedSpans).toBe('1');
   });
-  it.each([['no token', { authorization: '' }], ['a wrong token', { authorization: 'Bearer aion_ingest_nope' }]])('refuses %s', async (_n, h) => { expect((await post('{}', h)).statusCode).toBe(401); });
+  it.each([['no token', { authorization: '' }], ['a wrong token', { authorization: 'Bearer toagis_ingest_nope' }]])('refuses %s', async (_n, h) => { expect((await post('{}', h)).statusCode).toBe(401); });
   it('stops working when a token is revoked', async () => {
     await db.system((tx) => tx.query(`UPDATE ingest_tokens SET revoked_at = now() WHERE id = $1`, [s.beta.scope.tokenId]));
     expect((await post('{}', { authorization: `Bearer ${s.beta.token}` })).statusCode).toBe(401);

@@ -1,14 +1,14 @@
 import { Readable } from 'node:stream';
-import { ACTION_CATALOG, ACTIVE_RUN_STATUSES, type EntityKind, type IncidentState, type MetricSeries, type Permission } from '@aion/contracts';
-import { manifest as otlpManifest, SEMCONV_BASELINE } from '@aion/adapter-opentelemetry';
-import { manifest as prometheusManifest, metricsForKind } from '@aion/adapter-prometheus';
+import { ACTION_CATALOG, ACTIVE_RUN_STATUSES, type EntityKind, type IncidentState, type MetricSeries, type Permission } from '@toagis/contracts';
+import { manifest as otlpManifest, SEMCONV_BASELINE } from '@toagis/adapter-opentelemetry';
+import { manifest as prometheusManifest, metricsForKind } from '@toagis/adapter-prometheus';
 import {
   type Access, type ActionInput, adapterHealth, AppError, audit, badRequest, checkWindow, clamp, type Db, decideAction, entityMetrics, getEntities, getEntity, getIncident, getInvestigation, getRunDetail, getRunRow, graphQuery,
   incidentAlerts, incidentTimeline, incidentWindow, ingestionHealth, investigate, issueToken, listActionRequests, listAgents, listAudit, listChanges, listEntities, listIncidents, listInvestigations, listPolicies, listRules, listRuns, listTenants,
   loadAccess, loadEdges, notFound, overview, type Principal, requestAction, type Runtime, setIncidentState, setPolicyEnabled, setReadOnly, syncByIdNow, type TenantTx, topology, verifyAudit, type Window,
   type ConnectionConfig, createChannel, createEnvironment, createInvite, createProject, deleteChannel, deleteConnection, deliverNotifications, listChannels, listConnections, listMembers, queueTest, revokeInvite, saveConnection, type SecretBox, setMemberGrants, updateRule,
   createPasswordReset, createRule, deleteRule, exportAuditPage, type NewRule, ruleOptions,
-} from '@aion/core';
+} from '@toagis/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth.ts';
 import { observe } from './telemetry.ts';
@@ -32,8 +32,8 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
   const principal = (req: FastifyRequest) => (req as unknown as { principal: Principal }).principal;
 
   const access = async (req: FastifyRequest, permission: Permission): Promise<Access> => {
-    const tenant = (req.headers['x-aion-tenant'] as string | undefined) ?? query(req).tenant;
-    if (!tenant) throw badRequest('Send the organization id in X-Aion-Tenant');
+    const tenant = (req.headers['x-toagis-tenant'] as string | undefined) ?? query(req).tenant;
+    if (!tenant) throw badRequest('Send the organization id in X-Toagis-Tenant');
     const a = await loadAccess(db, principal(req), tenant);
     a.require(permission);
     return a;
@@ -149,7 +149,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
       await audit(tx, { actor: principal(req).subject, action: 'impact.export', target: params(req).id!, outcome: 'success', detail: { runs: r.runs_total, window: r.window } });
       return r;
     });
-    return reply.header('content-disposition', 'attachment; filename="aion-impact.json"').send({ exported_at: new Date().toISOString(), format: 'aion.impact/v1', ...out });
+    return reply.header('content-disposition', 'attachment; filename="toagis-impact.json"').send({ exported_at: new Date().toISOString(), format: 'toagis.impact/v1', ...out });
   });
 
   app.get('/gpus', async (req) => {
@@ -217,7 +217,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const rt = (await runtime.for(db, a.tenantId));
     const t0 = performance.now();
     const r = await investigate(db, a, { type: req.body.subject_type, id: req.body.subject_id, backend: rt.metrics, narrator: rt.narrator });
-    observe('aion_investigation_duration_seconds', { engine: rt.narrator ? 'model' : 'rules' }, (performance.now() - t0) / 1000);
+    observe('toagis_investigation_duration_seconds', { engine: rt.narrator ? 'model' : 'rules' }, (performance.now() - t0) / 1000);
     return reply.code(201).send(r);
   });
   read('/investigations', 'incidents:read', ({ tx, q, projects }) => listInvestigations(tx, projects, { ...(q.subject_type ? { type: q.subject_type } : {}), ...(q.subject_id ? { id: q.subject_id } : {}), limit: intOf(q.limit, 50, 1, 200) }));
@@ -244,11 +244,11 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
   read('/actions/catalog', 'policies:read', async () => ACTION_CATALOG);
   read('/approvals', 'policies:read', ({ a, tx }) => listActionRequests(tx, a));
   app.post<{ Body: ActionInput }>('/actions', body({ action_id: { type: 'string', maxLength: 100 }, target_entity_id: { type: 'string', maxLength: 100 }, params: { type: 'object' }, idempotency_key: { type: 'string', minLength: 8, maxLength: 100 }, incident_id: { type: ['string', 'null'], maxLength: 100 } }, ['action_id', 'target_entity_id', 'params', 'idempotency_key']), async (req, reply) => {
-    const a = await loadAccess(db, principal(req), String(req.headers['x-aion-tenant'] ?? ''));
+    const a = await loadAccess(db, principal(req), String(req.headers['x-toagis-tenant'] ?? ''));
     return reply.code(201).send(await auditedDenial(a, 'action.request', req.body.action_id, async () => { a.require('actions:request'); return db.tenant(a.tenantId, (tx) => requestAction(tx, a, req.body)); }));
   });
   app.post<{ Params: { id: string }; Body: { decision: 'approve' | 'reject'; note?: string | null } }>('/approvals/:id/decision', body({ decision: { enum: ['approve', 'reject'] }, note }, ['decision']), async (req) => {
-    const a = await loadAccess(db, principal(req), String(req.headers['x-aion-tenant'] ?? ''));
+    const a = await loadAccess(db, principal(req), String(req.headers['x-toagis-tenant'] ?? ''));
     return auditedDenial(a, `action.${req.body.decision}`, req.params.id, async () => { a.require('actions:decide'); return db.tenant(a.tenantId, (tx) => decideAction(tx, a, req.params.id, req.body.decision, req.body.note ?? null)); });
   });
 
@@ -379,7 +379,7 @@ export async function apiRoutes(app: FastifyInstance, o: { db: Db; auth: Auth; r
     const a = await access(req, 'audit:read');
     await db.tenant(a.tenantId, (tx) => audit(tx, { actor: a.principal.subject, action: 'audit.export', target: a.tenantId, outcome: 'success' }));
     const lines = async function* () { for (let after = 0; ;) { const page = await db.tenant(a.tenantId, (tx) => exportAuditPage(tx, after, 1000)); if (page.length) yield page.map((e) => `${JSON.stringify(e)}\n`).join(''); if (page.length < 1000) return; after = page.at(-1)!.seq; } };
-    return reply.header('content-type', 'application/x-ndjson').header('content-disposition', 'attachment; filename="aion-audit.jsonl"').send(Readable.from(lines()));
+    return reply.header('content-type', 'application/x-ndjson').header('content-disposition', 'attachment; filename="toagis-audit.jsonl"').send(Readable.from(lines()));
   });
   read('/audit/verify', 'audit:read', ({ tx }) => verifyAudit(tx));
 

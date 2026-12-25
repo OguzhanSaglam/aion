@@ -4,10 +4,10 @@
 - Date: 2026-12-25
 
 ## Context
-Metrics, logs and traces have different storage and query characteristics. Reimplementing these systems is outside AION's core differentiation.
+Metrics, logs and traces have different storage and query characteristics. Reimplementing these systems is outside Toagis XV's core differentiation.
 
 ## Decision
-Use OpenTelemetry for collection and standard protocols to integrate Prometheus-compatible metrics, trace backends and log backends. AION stores normalized metadata, graph relationships, incidents and references. Add analytical storage only when justified by workload evidence.
+Use OpenTelemetry for collection and standard protocols to integrate Prometheus-compatible metrics, trace backends and log backends. Toagis XV stores normalized metadata, graph relationships, incidents and references. Add analytical storage only when justified by workload evidence.
 
 ## Consequences
 Positive:

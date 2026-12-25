@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect, migrate, prepareSetup, Runtime, SecretBox, workerLoop } from '@aion/core';
+import { connect, migrate, prepareSetup, Runtime, SecretBox, workerLoop } from '@toagis/core';
 import { loadConfig } from './config.ts';
 import { buildServer } from './server.ts';
 import { serveMetrics } from './telemetry.ts';
@@ -16,5 +16,5 @@ const stop = new AbortController();
 if (config.embeddedWorker) void workerLoop(db, runtime, stop.signal, (level, msg, extra) => app.log[level](extra ?? {}, msg));
 await app.listen({ host: config.host, port: config.port });
 const setup = await prepareSetup(db, config.setupToken);
-if (setup) console.log(`\n  AION is not set up yet. Open ${config.publicUrl} and enter this setup token:\n\n    ${config.setupToken ? '(the value of AION_SETUP_TOKEN)' : setup}\n`);
+if (setup) console.log(`\n  Toagis XV is not set up yet. Open ${config.publicUrl} and enter this setup token:\n\n    ${config.setupToken ? '(the value of TOAGIS_SETUP_TOKEN)' : setup}\n`);
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, async () => { stop.abort(); await app.close(); await db.close(); process.exit(0); });

@@ -1,7 +1,7 @@
-name: aion
+name: toagis
 
-x-aion: &aion
-  image: aion:${AION_VERSION:-local}
+x-toagis: &toagis
+  image: toagis:${TOAGIS_VERSION:-local}
   build: ../..
   restart: unless-stopped
   read_only: true
@@ -9,14 +9,14 @@ x-aion: &aion
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   environment: &env
-    AION_DATABASE_URL: postgres://aion:${POSTGRES_PASSWORD:?run ./install.sh first}@postgres:5432/aion
-    AION_SECRET_KEY: ${AION_SECRET_KEY:?run ./install.sh first}
-    AION_PUBLIC_URL: ${AION_PUBLIC_URL:?run ./install.sh first}
-    AION_ALLOW_HTTP: ${AION_ALLOW_HTTP:-false}
-    AION_AUTH_MODE: ${AION_AUTH_MODE:-local}
-    AION_OIDC_ISSUER: ${AION_OIDC_ISSUER:-}
-    AION_OIDC_CLIENT_ID: ${AION_OIDC_CLIENT_ID:-}
-    AION_OIDC_CLIENT_SECRET: ${AION_OIDC_CLIENT_SECRET:-}
+    TOAGIS_DATABASE_URL: postgres://toagis:${POSTGRES_PASSWORD:?run ./install.sh first}@postgres:5432/toagis
+    TOAGIS_SECRET_KEY: ${TOAGIS_SECRET_KEY:?run ./install.sh first}
+    TOAGIS_PUBLIC_URL: ${TOAGIS_PUBLIC_URL:?run ./install.sh first}
+    TOAGIS_ALLOW_HTTP: ${TOAGIS_ALLOW_HTTP:-false}
+    TOAGIS_AUTH_MODE: ${TOAGIS_AUTH_MODE:-local}
+    TOAGIS_OIDC_ISSUER: ${TOAGIS_OIDC_ISSUER:-}
+    TOAGIS_OIDC_CLIENT_ID: ${TOAGIS_OIDC_CLIENT_ID:-}
+    TOAGIS_OIDC_CLIENT_SECRET: ${TOAGIS_OIDC_CLIENT_SECRET:-}
   depends_on:
     postgres: { condition: service_healthy }
   logging: &logging
@@ -27,22 +27,22 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    environment: { POSTGRES_USER: aion, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run ./install.sh first}", POSTGRES_DB: aion }
+    environment: { POSTGRES_USER: toagis, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run ./install.sh first}", POSTGRES_DB: toagis }
     volumes: [postgres:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U aion -d aion"], interval: 5s, timeout: 3s, retries: 20 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U toagis -d toagis"], interval: 5s, timeout: 3s, retries: 20 }
     logging: *logging
 
   api:
-    <<: *aion
+    <<: *toagis
     environment:
       <<: *env
-      AION_MIGRATE_ON_START: "true"
-      AION_SETUP_TOKEN: ${AION_SETUP_TOKEN:-}
+      TOAGIS_MIGRATE_ON_START: "true"
+      TOAGIS_SETUP_TOKEN: ${TOAGIS_SETUP_TOKEN:-}
       # Only Caddy can reach this container, over the private Compose network.
-      AION_TRUST_PROXY: uniquelocal
+      TOAGIS_TRUST_PROXY: uniquelocal
 
   worker:
-    <<: *aion
+    <<: *toagis
     command: ["node", "apps/worker/src/main.ts"]
     healthcheck: { disable: true }
     depends_on:
@@ -52,7 +52,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    environment: { AION_SITE: "${AION_SITE:?run ./install.sh first}" }
+    environment: { TOAGIS_SITE: "${TOAGIS_SITE:?run ./install.sh first}" }
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
     depends_on: { api: { condition: service_healthy } }
     logging: *logging

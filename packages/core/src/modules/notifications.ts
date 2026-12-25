@@ -28,7 +28,7 @@ const HEAD: Record<IncidentEventName, string> = { 'incident.opened': 'New incide
 /** Titles contain names from telemetry, so Slack control characters are escaped: no injected links or @channel. */
 const plain = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const slackBody = (p: Payload, publicUrl: string) => ({
-  text: p.incident ? `*${HEAD[p.event]}* #${p.incident.number} (${p.incident.severity}): ${plain(p.incident.title)}\n<${publicUrl}/incidents/${p.incident.id}|Open in AION>` : 'AION test message. This channel works.',
+  text: p.incident ? `*${HEAD[p.event]}* #${p.incident.number} (${p.incident.severity}): ${plain(p.incident.title)}\n<${publicUrl}/incidents/${p.incident.id}|Open in Toagis XV>` : 'Toagis XV test message. This channel works.',
 });
 
 const MAX_ATTEMPTS = 6;
@@ -46,7 +46,7 @@ export async function deliverNotifications(db: Db, tenantId: string, o: { box: S
       const payload = { ...d.payload, ...(d.payload.incident ? { url: `${o.publicUrl}/incidents/${d.payload.incident.id}` } : {}) };
       const body = JSON.stringify(d.type === 'slack' ? slackBody(d.payload, o.publicUrl) : payload);
       const ts = Math.floor(+now / 1000);
-      const res = await (o.send ?? fetch)(url, { method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/json', ...(key ? { 'x-aion-delivery': String(d.id), 'x-aion-signature': `t=${ts},v1=${createHmac('sha256', key).update(`${ts}.${body}`).digest('hex')}` } : {}) } });
+      const res = await (o.send ?? fetch)(url, { method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/json', ...(key ? { 'x-toagis-delivery': String(d.id), 'x-toagis-signature': `t=${ts},v1=${createHmac('sha256', key).update(`${ts}.${body}`).digest('hex')}` } : {}) } });
       if (!res.ok) error = `The receiver answered ${res.status}`;
     } catch (e) { error = `Not delivered (${(e as Error).name === 'AppError' ? 'address not allowed' : (e as Error).name})`; }
     const attempts = d.attempts + 1;

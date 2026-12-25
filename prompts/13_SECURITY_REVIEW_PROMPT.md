@@ -1,6 +1,6 @@
 # Security Review Prompt
 
-Act as an application security architect reviewing AION.
+Act as an application security architect reviewing Toagis XV.
 
 Threat-model:
 - tenant isolation and graph traversal;

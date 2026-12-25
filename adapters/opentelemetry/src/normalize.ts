@@ -1,8 +1,8 @@
 /**
- * Versioned mapping from upstream conventions to AION's span model. GenAI conventions are still
- * marked Development upstream and get renamed, so every upstream name AION reads is in this file.
+ * Versioned mapping from upstream conventions to Toagis XV's span model. GenAI conventions are still
+ * marked Development upstream and get renamed, so every upstream name Toagis XV reads is in this file.
  */
-import type { SpanCategory } from '@aion/contracts';
+import type { SpanCategory } from '@toagis/contracts';
 import type { Attrs, OtlpSpan } from './decode.ts';
 
 export const SEMCONV_BASELINE = 'open-telemetry/semantic-conventions-genai@56cac97 (2026-12-24)';
@@ -69,24 +69,24 @@ export function normalizeSpan(span: OtlpSpan): NormalizedSpan {
   const ttftSeconds = n(a, 'gen_ai.response.time_to_first_chunk');
   return {
     category,
-    runId: s(a, 'aion.run.id') ?? s(span.resource, 'aion.run.id'),
-    parentRunId: s(a, 'aion.parent_run.id'),
-    agentId: s(a, 'aion.agent.id', 'gen_ai.agent.id') ?? s(span.resource, 'aion.agent.id'),
-    agentName: s(a, 'aion.agent.name', 'gen_ai.agent.name') ?? s(span.resource, 'aion.agent.name'),
-    agentVersion: s(a, 'aion.agent.version', 'gen_ai.agent.version') ?? s(span.resource, 'aion.agent.version', 'service.version'),
+    runId: s(a, 'toagis.run.id') ?? s(span.resource, 'toagis.run.id'),
+    parentRunId: s(a, 'toagis.parent_run.id'),
+    agentId: s(a, 'toagis.agent.id', 'gen_ai.agent.id') ?? s(span.resource, 'toagis.agent.id'),
+    agentName: s(a, 'toagis.agent.name', 'gen_ai.agent.name') ?? s(span.resource, 'toagis.agent.name'),
+    agentVersion: s(a, 'toagis.agent.version', 'gen_ai.agent.version') ?? s(span.resource, 'toagis.agent.version', 'service.version'),
     provider: s(a, 'gen_ai.provider.name', 'gen_ai.system'),
     model: s(a, 'gen_ai.request.model', 'gen_ai.response.model'),
     endpoint: address ? (port ? `${address}:${port}` : address).toLowerCase() : null,
-    toolName: s(a, 'gen_ai.tool.name', 'aion.tool.name'),
-    mcpServer: s(a, 'aion.mcp.server') ?? (category === 'mcp' ? address : null),
+    toolName: s(a, 'gen_ai.tool.name', 'toagis.tool.name'),
+    mcpServer: s(a, 'toagis.mcp.server') ?? (category === 'mcp' ? address : null),
     inputTokens: int(n(a, 'gen_ai.usage.input_tokens', 'gen_ai.usage.prompt_tokens')),
     outputTokens: int(n(a, 'gen_ai.usage.output_tokens', 'gen_ai.usage.completion_tokens')),
-    ttftMs: ttftSeconds === null ? n(a, 'aion.model.ttft_ms') : ttftSeconds * 1000,
-    // No upstream convention covers server-side queue wait on a client span, so this one is AION's own.
-    queueWaitMs: n(a, 'aion.model.queue_wait_ms'),
+    ttftMs: ttftSeconds === null ? n(a, 'toagis.model.ttft_ms') : ttftSeconds * 1000,
+    // No upstream convention covers server-side queue wait on a client span, so this one is Toagis XV's own.
+    queueWaitMs: n(a, 'toagis.model.queue_wait_ms'),
     errorType: s(a, 'error.type'),
-    outcome: s(a, 'aion.outcome'),
-    runStatus: s(a, 'aion.run.status'),
+    outcome: s(a, 'toagis.outcome'),
+    runStatus: s(a, 'toagis.run.status'),
   };
 }
 

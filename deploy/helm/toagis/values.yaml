@@ -8,9 +8,9 @@ imagePullSecrets: []
 # Address people open. Must be https.
 publicUrl: ""
 
-# A secret you create, with the keys AION_DATABASE_URL, AION_SECRET_KEY and AION_SETUP_TOKEN,
-# and AION_OIDC_CLIENT_SECRET when auth.mode is oidc.
-existingSecret: aion
+# A secret you create, with the keys TOAGIS_DATABASE_URL, TOAGIS_SECRET_KEY and TOAGIS_SETUP_TOKEN,
+# and TOAGIS_OIDC_CLIENT_SECRET when auth.mode is oidc.
+existingSecret: toagis
 
 auth:
   mode: local

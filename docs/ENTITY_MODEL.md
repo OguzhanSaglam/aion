@@ -1,11 +1,11 @@
-# AION Entity and Relationship Model
+# Toagis XV Entity and Relationship Model
 
 ## 1. Design requirements
 
 The graph must be **time-aware, tenant-scoped and evidence-backed**. An agent may move between pods, a pod may be rescheduled, and a model endpoint may be redeployed. A timeless edge would produce incorrect incident impact results.
 
 Each entity has:
-- `id`: AION-generated stable identifier.
+- `id`: Toagis XV-generated stable identifier.
 - `tenant_id`: security boundary.
 - `kind`: typed entity kind.
 - `external_ids`: source-native identifiers.
@@ -76,7 +76,7 @@ flowchart TD
 
 Recommended order of trust:
 
-1. **Explicit context:** AION SDK injects `aion.tenant_id`, `aion.agent.id`, `aion.run.id` and W3C trace context into supported runtime boundaries.
+1. **Explicit context:** Toagis XV SDK injects `toagis.tenant_id`, `toagis.agent.id`, `toagis.run.id` and W3C trace context into supported runtime boundaries.
 2. **Trace resource attributes:** OTLP resource attributes include Kubernetes namespace, pod UID, container ID, host ID or service instance ID.
 3. **Orchestrator identity:** Kubernetes API maps pod UID → node name → node UID; container runtime maps container ID → pod UID.
 4. **Process identity:** host agent/eBPF or process exporter maps PID + start time + cgroup/container ID. PID alone is never a durable identity.
@@ -88,7 +88,7 @@ Recommended order of trust:
 
 GPU metrics are not universally attributable to individual agent runs. Device utilization and VRAM may be reported at device, partition, process or context level depending on vendor, driver, runtime, MIG/vGPU mode and exporter. Shared inference servers can serve many agent runs concurrently.
 
-AION should distinguish:
+Toagis XV should distinguish:
 - Device-level measured utilization.
 - Process-level measured memory/utilization, if exposed.
 - Inference-server queue/concurrency metrics.

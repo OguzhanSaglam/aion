@@ -1,4 +1,4 @@
-import { completeSetup, connect, type Db, hashPassword, migrate, prepareSetup, Runtime, SecretBox, verifyAudit, verifyPassword } from '@aion/core';
+import { completeSetup, connect, type Db, hashPassword, migrate, prepareSetup, Runtime, SecretBox, verifyAudit, verifyPassword } from '@toagis/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../apps/api/src/config.ts';
 import { buildServer } from '../apps/api/src/server.ts';
@@ -13,8 +13,8 @@ let ip = 0;
 const client = (cookie = ''): Client => {
   const remoteAddress = `10.0.0.${++ip}`;
   const c: Client = { cookie, call: async (method, url, body) => {
-    const r = await app.inject({ method, url, remoteAddress, headers: { 'x-aion-tenant': 'ornek-as', 'x-aion-request': '1' }, ...(c.cookie ? { cookies: { aion_session: c.cookie } } : {}), ...(body ? { payload: body } : {}) });
-    const set = r.cookies.find((x) => x.name === 'aion_session');
+    const r = await app.inject({ method, url, remoteAddress, headers: { 'x-toagis-tenant': 'ornek-as', 'x-toagis-request': '1' }, ...(c.cookie ? { cookies: { toagis_session: c.cookie } } : {}), ...(body ? { payload: body } : {}) });
+    const set = r.cookies.find((x) => x.name === 'toagis_session');
     if (set) c.cookie = set.value;
     return { status: r.statusCode, body: r.body ? r.json() : null };
   } };
@@ -25,7 +25,7 @@ const owner = client();
 beforeAll(async () => {
   db = await freshDb();
   setupToken = (await prepareSetup(db, undefined))!;
-  app = await buildServer({ db, runtime: new Runtime({ box: new SecretBox('k'.repeat(40)) }), logger: false, config: loadConfig({ AION_DATABASE_URL: 'unused', AION_SECRET_KEY: 'k'.repeat(40) }) });
+  app = await buildServer({ db, runtime: new Runtime({ box: new SecretBox('k'.repeat(40)) }), logger: false, config: loadConfig({ TOAGIS_DATABASE_URL: 'unused', TOAGIS_SECRET_KEY: 'k'.repeat(40) }) });
 });
 afterAll(async () => { await app.close(); await db.close(); });
 const setup = (o: object = {}) => ({ setup_token: setupToken, organization: 'Örnek A.Ş.', project: 'Asistan', environment: 'production', name: 'Ada', email: 'Ada@Example.com', password: PASSWORD, ...o });
@@ -89,7 +89,7 @@ describe('signing in', () => {
 describe('members and invitations', () => {
   const api = (c: Client) => (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: object) => c.call(method, `/api/v1${url}${url.includes('?') ? '&' : '?'}`, body);
   const asTenant = async (c: Client, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
-    const r = await app.inject({ method, url: `/api/v1${url}`, headers: { 'x-aion-tenant': 'ornek-a-s', 'x-aion-request': '1' }, cookies: { aion_session: c.cookie }, ...(payload ? { payload } : {}) });
+    const r = await app.inject({ method, url: `/api/v1${url}`, headers: { 'x-toagis-tenant': 'ornek-a-s', 'x-toagis-request': '1' }, cookies: { toagis_session: c.cookie }, ...(payload ? { payload } : {}) });
     return { status: r.statusCode, body: r.json() as any };
   };
   it('lets an invited person join once, with exactly the invited role', async () => {
@@ -116,7 +116,7 @@ describe('members and invitations', () => {
   it('manages projects, tokens and rules, and audits all of it', async () => {
     expect((await asTenant(owner, 'POST', '/settings/projects', { name: 'Destek', environment: 'prod' })).body).toEqual({ id: 'destek' });
     expect((await asTenant(owner, 'POST', '/settings/projects', { name: 'Destek', environment: 'prod' })).status).toBe(409);
-    expect((await asTenant(owner, 'POST', '/ingest-tokens', { name: 'collector', project_id: 'destek', environment_id: 'destek-prod' })).body.token).toMatch(/^aion_ingest_/);
+    expect((await asTenant(owner, 'POST', '/ingest-tokens', { name: 'collector', project_id: 'destek', environment_id: 'destek-prod' })).body.token).toMatch(/^toagis_ingest_/);
     const [t] = (await asTenant(owner, 'GET', '/ingest-tokens')).body;
     expect((await asTenant(owner, 'DELETE', `/ingest-tokens/${t.id}`)).status).toBe(200);
     expect((await asTenant(owner, 'PATCH', '/alert-rules/gpu-saturated', { threshold: 90, for_seconds: 600 })).body).toMatchObject({ for_seconds: 600, condition: { threshold: 90, metric: 'gpu_utilization' } });
@@ -128,7 +128,7 @@ describe('members and invitations', () => {
 });
 
 describe('account recovery', () => {
-  const as = async (c: Client, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => { const r = await app.inject({ method, url: `/api/v1${url}`, headers: { 'x-aion-tenant': 'ornek-a-s', 'x-aion-request': '1' }, cookies: { aion_session: c.cookie }, ...(payload ? { payload } : {}) }); return { status: r.statusCode, body: r.json() as any }; };
+  const as = async (c: Client, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => { const r = await app.inject({ method, url: `/api/v1${url}`, headers: { 'x-toagis-tenant': 'ornek-a-s', 'x-toagis-request': '1' }, cookies: { toagis_session: c.cookie }, ...(payload ? { payload } : {}) }); return { status: r.statusCode, body: r.json() as any }; };
   const member = client();
   let id: string;
   beforeAll(async () => {
@@ -169,7 +169,7 @@ describe('account recovery', () => {
     expect((await client().call('POST', '/auth/sessions/end-others')).status).toBe(401);
   });
   it('exports the audit log in order with hashes, to those who may read it', async () => {
-    const get = (c: Client) => app.inject({ method: 'GET', url: '/api/v1/audit/export?tenant=ornek-a-s', cookies: { aion_session: c.cookie } });
+    const get = (c: Client) => app.inject({ method: 'GET', url: '/api/v1/audit/export?tenant=ornek-a-s', cookies: { toagis_session: c.cookie } });
     const r = await get(owner);
     const lines = r.body.trim().split('\n').map((l) => JSON.parse(l) as { seq: number; hash: string; prev_hash: string; action: string });
     expect(lines.every((l, i) => l.seq === i + 1 && (i === 0 || l.prev_hash === lines[i - 1]!.hash))).toBe(true);

@@ -4,8 +4,10 @@ import { request } from '../lib/api.ts';
 import type { AuthState } from '../lib/types.ts';
 import { useQuery } from '@tanstack/react-query';
 
-/** Three layers and one path through them. */
-export const Mark = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden><path d="M1 4h22M1 12h22M1 20h22" strokeWidth="1.5" opacity=".55" /><path d="M7 4v8h10v8" strokeWidth="3" /></svg>;
+/** XV between two rules, the way Roman numerals are drawn: two layers, and the links between them. */
+export const Mark = () => <svg viewBox="0 0 34 28" fill="currentColor" aria-hidden><path d="M0 0H34V2.6H0zM0 25.4H34V28H0zM1.6 2.6H7.4L17 25.4H11.2zM13.9 2.6H16.7L4.6 25.4H1.8zM17.6 2.6H23.4L27 15.6 30.3 2.6H33L27.2 25.4H24.3z" /></svg>;
+/** The numerals of the name are the mark, so the word stands in front of it. */
+export const Logo = () => <><span>Toagis</span><Mark /></>;
 
 /** The console's section drawing at rest, with one path traced from an agent down to a machine. */
 const Art = () => (
@@ -15,7 +17,7 @@ const Art = () => (
     <g strokeWidth="3"><path d="M230 64C230 120 310 120 310 176M310 214C310 272 225 272 225 330V413Q225 418 230 418H235" /><rect x="159" y="20" width="142" height="44" fill="#fff" /><rect x="240" y="176" width="140" height="38" fill="var(--mast)" /><rect x="235" y="404" width="150" height="28" fill="var(--mast)" /></g>
   </svg></div>
 );
-const Gate = ({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) => <main className="gate"><div className="gate-form"><div className="stack loose"><div className="brand"><Mark />AION</div><div><h1>{title}</h1>{intro && <p className="muted" style={{ marginTop: 8 }}>{intro}</p>}</div>{children}</div></div><Art /></main>;
+const Gate = ({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) => <main className="gate"><div className="gate-form"><div className="stack loose"><div className="brand" role="img" aria-label="Toagis XV"><Logo /></div><div><h1>{title}</h1>{intro && <p className="muted" style={{ marginTop: 8 }}>{intro}</p>}</div>{children}</div></div><Art /></main>;
 
 function useForm(path: string, done: () => void, extra: Record<string, unknown> = {}) {
   const [busy, setBusy] = useState(false);
@@ -27,9 +29,9 @@ const reload = () => location.assign('/');
 
 export function SignIn({ mode }: { mode: AuthState['mode'] }) {
   const f = useForm('/auth/login', () => location.reload());
-  if (mode === 'oidc') return <Gate title="Sign in to AION"><a className="btn primary" href="/auth/login">Continue with your identity provider</a></Gate>;
+  if (mode === 'oidc') return <Gate title="Sign in to Toagis XV"><a className="btn primary" href="/auth/login">Continue with your identity provider</a></Gate>;
   if (mode === 'dev') return <DevSignIn />;
-  return <Gate title="Sign in to AION"><form className="stack" onSubmit={f.onSubmit}><Field label="Email"><input className="input" type="email" name="email" required autoComplete="username" autoFocus /></Field><Field label="Password"><input className="input" type="password" name="password" required autoComplete="current-password" /></Field>{f.error && <Notice tone="crit">{f.error}</Notice>}<button type="submit" className="btn primary" disabled={f.busy}>{f.busy ? 'Signing in' : 'Sign in'}</button><p className="small faint">Forgot your password? An admin of your organization can send you a link to choose a new one.</p></form></Gate>;
+  return <Gate title="Sign in to Toagis XV"><form className="stack" onSubmit={f.onSubmit}><Field label="Email"><input className="input" type="email" name="email" required autoComplete="username" autoFocus /></Field><Field label="Password"><input className="input" type="password" name="password" required autoComplete="current-password" /></Field>{f.error && <Notice tone="crit">{f.error}</Notice>}<button type="submit" className="btn primary" disabled={f.busy}>{f.busy ? 'Signing in' : 'Sign in'}</button><p className="small faint">Forgot your password? An admin of your organization can send you a link to choose a new one.</p></form></Gate>;
 }
 function DevSignIn() {
   const q = useQuery({ queryKey: ['dev-users'], queryFn: () => request<{ subject: string; name: string }[]>('GET', '/auth/dev/users') });
@@ -38,7 +40,7 @@ function DevSignIn() {
 export function Setup({ state }: { state: AuthState }) {
   const f = useForm('/auth/setup', () => location.assign('/start'));
   if (state.mode === 'oidc' && !state.user) return <SignIn mode="oidc" />;
-  return <Gate title="Set up AION" intro="The setup token is in the server log, from the first start."><form className="stack" onSubmit={f.onSubmit}>
+  return <Gate title="Set up Toagis XV" intro="The setup token is in the server log, from the first start."><form className="stack" onSubmit={f.onSubmit}>
     <Field label="Setup token"><input className="input mono" name="setup_token" required autoComplete="off" autoFocus /></Field><Field label="Organization"><input className="input" name="organization" required maxLength={100} /></Field>
     <div className="pair"><Field label="First project"><input className="input" name="project" required maxLength={100} placeholder="Assistant" /></Field><Field label="Environment"><input className="input" name="environment" required maxLength={100} defaultValue="production" /></Field></div>
     {!state.user && <><Field label="Your name"><input className="input" name="name" required maxLength={100} autoComplete="name" /></Field><Field label="Email"><input className="input" type="email" name="email" required autoComplete="username" /></Field><Field label="Password" hint="At least 12 characters."><input className="input" type="password" name="password" required minLength={12} maxLength={200} autoComplete="new-password" /></Field></>}

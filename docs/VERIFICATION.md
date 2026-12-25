@@ -28,11 +28,11 @@ What was run for this version, and what was not. Update it with each release.
 - `helm lint`, `helm install --wait`, `helm upgrade` and `helm uninstall` with Helm 4.3 on that API.
 - Every metric query against that Prometheus. Host metrics were real. GPU, vLLM and container metrics came from a test exporter that uses their documented names.
 
-The Kubernetes run had no kubelet: a script reported nodes as ready and pods as running. So Helm's objects were accepted and rolled out, but no AION container ran in them.
+The Kubernetes run had no kubelet: a script reported nodes as ready and pods as running. So Helm's objects were accepted and rolled out, but no Toagis XV container ran in them.
 
 ## Not run
 
 - A public certificate from Let's Encrypt.
-- AION's containers in a Kubernetes cluster, a physical GPU, a real vLLM server.
+- Toagis XV's containers in a Kubernetes cluster, a physical GPU, a real vLLM server.
 - A real Slack workspace or a commercial identity provider. OIDC was tested against a small provider in the test suite.
 - An independent security review.

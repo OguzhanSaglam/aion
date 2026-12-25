@@ -1,4 +1,4 @@
-import { type EvidenceItem, findAction, type InvestigationResult, type MetricSeries, type MetricsBackend, type ProposedAction } from '@aion/contracts';
+import { type EvidenceItem, findAction, type InvestigationResult, type MetricSeries, type MetricsBackend, type ProposedAction } from '@toagis/contracts';
 import type { Db, Row, TenantTx } from '../db.ts';
 import { iso, newId, notFound, quantile, type Window } from '../util.ts';
 import { addIncidentEvent, getIncident, incidentAlerts, incidentWindow } from './alerting.ts';
@@ -165,7 +165,7 @@ export async function investigate(db: Db, access: Access, o: { type: 'incident' 
   let runsRef: string | null = null;
   if (subject.type === 'incident' && runs.length) {
     const types = Map.groupBy(failedRuns, (r) => (r.error_type as string | null) ?? 'no error type');
-    runsRef = add({ type: 'run', timestamp: iso((failedRuns[0] ?? runs[0]!).started_at), source: 'aion:agent_runs', measurement: 'derived', link: `/incidents/${subject.id}`,
+    runsRef = add({ type: 'run', timestamp: iso((failedRuns[0] ?? runs[0]!).started_at), source: 'toagis:agent_runs', measurement: 'derived', link: `/incidents/${subject.id}`,
       statement: `${plural(runs.length, 'run')} of ${plural(new Set(runs.map((r) => r.agent_id)).size, 'agent')} depended on the affected resources; ${silent ? `${silent} never reported an end and ` : ''}${failedRuns.length} failed${failedRuns.length ? ` (${[...types].map(([t, l]) => `${t}: ${l.length}`).join(', ')})` : ''}.` });
   } else if (subject.run) {
     const r = subject.run;
@@ -255,7 +255,7 @@ export async function investigate(db: Db, access: Access, o: { type: 'incident' 
   const checks: InvestigationResult['recommended_checks'] = [];
   if (queue.length || gpus.length) checks.push({ check: 'Compare request rate and token throughput of the model server before and after the start.', reason: 'Separates rising demand from falling capacity.', risk: 'low' });
   if (deploys.length) checks.push({ check: `Diff the current and previous revision of ${deploys[0]!.c.entity_name}.`, reason: 'A rollout happened shortly before the first symptom.', risk: 'low' });
-  if (nodeDown.length || nodeAlerts.length) checks.push({ check: 'Read the kubelet and kernel logs of the node from the time it stopped being ready.', reason: 'AION sees that contact was lost, not why.', risk: 'low' });
+  if (nodeDown.length || nodeAlerts.length) checks.push({ check: 'Read the kubelet and kernel logs of the node from the time it stopped being ready.', reason: 'Toagis XV sees that contact was lost, not why.', risk: 'low' });
   for (const s of slowTools.slice(0, 1)) checks.push({ check: `Check the health and latency of ${s.target}.`, reason: 'Its calls were slow or failed.', risk: 'low' });
   if (!checks.length) checks.push({ check: 'Compare this window with a normal run of the same agent.', reason: 'No infrastructure signal stood out.', risk: 'low' });
 

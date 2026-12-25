@@ -8,10 +8,10 @@ export async function request<T>(method: string, path: string, o: { tenant?: str
   let res: Response;
   try {
     res = await fetch(path, { method, credentials: 'same-origin', signal: o.signal ?? null, ...(o.body === undefined ? {} : { body: JSON.stringify(o.body) }),
-      headers: { accept: 'application/json', 'x-aion-request': '1', ...(o.tenant ? { 'x-aion-tenant': o.tenant } : {}), ...(o.body === undefined ? {} : { 'content-type': 'application/json' }) } });
+      headers: { accept: 'application/json', 'x-toagis-request': '1', ...(o.tenant ? { 'x-toagis-tenant': o.tenant } : {}), ...(o.body === undefined ? {} : { 'content-type': 'application/json' }) } });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(0, 'offline', 'The AION server cannot be reached. Check your connection.');
+    throw new ApiError(0, 'offline', 'The Toagis XV server cannot be reached. Check your connection.');
   }
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? `The server answered ${res.status}`);

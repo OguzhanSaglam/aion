@@ -1,6 +1,6 @@
 # Contributor Covenant Code of Conduct
 
-AION contributors are expected to create a welcoming, respectful and harassment-free environment.
+Toagis XV contributors are expected to create a welcoming, respectful and harassment-free environment.
 
 Examples of unacceptable behavior include harassment, discriminatory language, personal attacks, doxxing and publishing private information without consent.
 

@@ -1,4 +1,4 @@
-import type { EntityKind } from '@aion/contracts';
+import type { EntityKind } from '@toagis/contracts';
 import { q, reEscape } from './client.ts';
 
 export interface MetricSelector {

@@ -1,4 +1,4 @@
-import { type AdapterManifest, type MetricPoint, type MetricsBackend, networkReason } from '@aion/contracts';
+import { type AdapterManifest, type MetricPoint, type MetricsBackend, networkReason } from '@toagis/contracts';
 
 export const manifest: AdapterManifest = {
   type: 'prometheus',
@@ -8,7 +8,7 @@ export const manifest: AdapterManifest = {
   read_only: true,
   supported: 'Backends that serve the Prometheus HTTP API v1 (/api/v1/query and /api/v1/query_range).',
   required_permissions: ['Read access to the query API'],
-  data_collected: ['Node, pod, GPU and model-server series, queried on demand and not copied into AION'],
+  data_collected: ['Node, pod, GPU and model-server series, queried on demand and not copied into Toagis XV'],
   default_interval_seconds: null,
   retry: 'One retry on a network error or 5xx. After that the panel shows the metric as unavailable.',
   limitations: [

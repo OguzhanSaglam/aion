@@ -1,6 +1,6 @@
-import { categorize, decodeLogs, decodeTraces, encodeResponse, normalizeSpan, redactAttributes, redactText } from '@aion/adapter-opentelemetry';
-import { latencyBreakdown } from '@aion/core';
-import type { TimelineItem } from '@aion/contracts';
+import { categorize, decodeLogs, decodeTraces, encodeResponse, normalizeSpan, redactAttributes, redactText } from '@toagis/adapter-opentelemetry';
+import { latencyBreakdown } from '@toagis/core';
+import type { TimelineItem } from '@toagis/contracts';
 import { ProtobufTraceSerializer } from '@opentelemetry/otlp-transformer';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
@@ -13,12 +13,12 @@ describe('OTLP decoding', () => {
   it('reads protobuf produced by the official OpenTelemetry SDK', () => {
     const memory = new InMemorySpanExporter();
     const provider = new TracerProvider({ resource: resourceFromAttributes({ 'k8s.pod.uid': 'pod-1' }), spanProcessors: [new SimpleSpanProcessor({ exporter: memory })] });
-    const s = provider.getTracer('t').startSpan('agent.run', { startTime: 1_700_000_000_000, attributes: { 'aion.run.id': 'r1', 'gen_ai.usage.input_tokens': 42 } });
+    const s = provider.getTracer('t').startSpan('agent.run', { startTime: 1_700_000_000_000, attributes: { 'toagis.run.id': 'r1', 'gen_ai.usage.input_tokens': 42 } });
     s.end(1_700_000_001_500);
     const sent = memory.getFinishedSpans();
     const { items, rejected } = decodeTraces(Buffer.from(ProtobufTraceSerializer.serializeRequest(sent)!), 'application/x-protobuf');
     expect(rejected).toEqual([]);
-    expect(items[0]).toMatchObject({ traceId: sent[0]!.spanContext().traceId, spanId: sent[0]!.spanContext().spanId, name: 'agent.run', startMs: 1_700_000_000_000, endMs: 1_700_000_001_500, resource: { 'k8s.pod.uid': 'pod-1' }, attributes: { 'aion.run.id': 'r1', 'gen_ai.usage.input_tokens': 42 } });
+    expect(items[0]).toMatchObject({ traceId: sent[0]!.spanContext().traceId, spanId: sent[0]!.spanContext().spanId, name: 'agent.run', startMs: 1_700_000_000_000, endMs: 1_700_000_001_500, resource: { 'k8s.pod.uid': 'pod-1' }, attributes: { 'toagis.run.id': 'r1', 'gen_ai.usage.input_tokens': 42 } });
   });
   it('rejects bad items without failing the batch', () => {
     const good = { id: '1', name: 'ok', start: 1000, end: 2000 };

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { KubernetesAdapter } from '@aion/adapter-kubernetes';
-import { LinuxAdapter } from '@aion/adapter-linux';
-import { DcgmGpuAdapter, PrometheusClient } from '@aion/adapter-prometheus';
-import type { InventoryAdapter, MetricsBackend } from '@aion/contracts';
+import { KubernetesAdapter } from '@toagis/adapter-kubernetes';
+import { LinuxAdapter } from '@toagis/adapter-linux';
+import { DcgmGpuAdapter, PrometheusClient } from '@toagis/adapter-prometheus';
+import type { InventoryAdapter, MetricsBackend } from '@toagis/contracts';
 import type { Db } from './db.ts';
 import { evaluateAlerts } from './modules/alerting.ts';
 import type { Narrator } from './modules/investigation.ts';

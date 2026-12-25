@@ -112,7 +112,7 @@ function Proposal({ a, target, incidentId }: { a: ProposedAction; target: { id: 
       <div className="row wrap between"><span className="strong">{def.title}</span><Risk risk={a.risk} /></div>
       <div className="row wrap"><EntityLink e={target} /></div>
       <p className="muted">{a.rationale}</p>
-      <p className="small">{denied ? `${a.policy.reasons.join('. ')}.` : `Needs a decision from an ${a.policy.required_role}. The decision is recorded; AION does not carry the action out.`}</p>
+      <p className="small">{denied ? `${a.policy.reasons.join('. ')}.` : `Needs a decision from an ${a.policy.required_role}. The decision is recorded; Toagis XV does not carry the action out.`}</p>
       {can('actions:request') && !denied && <div><button type="button" className="btn" onClick={() => setOpen(true)}>Request approval</button></div>}
       <ActionForm open={open} onClose={() => setOpen(false)} def={def} target={target} incidentId={incidentId} readOnly={ctx.tenant.read_only_mode} />
     </div>

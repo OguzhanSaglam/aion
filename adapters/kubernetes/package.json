@@ -1,9 +1,9 @@
 {
-  "name": "@aion/adapter-kubernetes",
+  "name": "@toagis/adapter-kubernetes",
   "version": "0.1.0-alpha.1",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": {"@aion/contracts": "*"}
+  "dependencies": {"@toagis/contracts": "*"}
 }

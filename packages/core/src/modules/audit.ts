@@ -40,7 +40,7 @@ export async function listAudit(tx: TenantTx, o: { limit: number; before?: numbe
   return rows.map((r) => ({ ...r, seq: Number(r.seq), at: iso(r.at) }));
 }
 
-/** One page of the log in its original order, with the hashes, so a copy can be checked without AION. */
+/** One page of the log in its original order, with the hashes, so a copy can be checked without Toagis XV. */
 export async function exportAuditPage(tx: TenantTx, after: number, limit: number) {
   const rows = await tx.query('SELECT seq, at, actor, action, target, outcome, detail, prev_hash, hash FROM audit_events WHERE tenant_id = $1 AND seq > $2 ORDER BY seq LIMIT $3', [tx.tenantId, after, limit]);
   return rows.map((r) => ({ ...r, seq: Number(r.seq), at: iso(r.at) }));

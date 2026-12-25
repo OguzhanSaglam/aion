@@ -7,7 +7,7 @@ import { KIND, RUN_STATUS, shortName, when } from './lib/format.ts';
 import { RANGES, useApi, useKeep, useLiveUpdates, useScope } from './lib/scope.tsx';
 import { setTheme, type Theme, theme } from './lib/theme.ts';
 import type { EntityKind, Incident, Permission, RunStatus } from './lib/types.ts';
-import { Mark } from './pages/gate.tsx';
+import { Logo } from './pages/gate.tsx';
 import { useDebounced } from './pages/runs.tsx';
 
 type Item = [path: string, label: string, permission: Permission];
@@ -32,14 +32,14 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { setMenu(false); }, [at.pathname]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setFind(true); } if (e.key === 'Escape') setMenu(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const n = open.data?.length ?? 0;
-  useEffect(() => { document.title = `${n ? `(${n}) ` : ''}${ITEMS.find(([to]) => to !== '/' && at.pathname.startsWith(to))?.[1] ?? 'Overview'} | AION`; }, [n, at.pathname]);
+  useEffect(() => { document.title = `${n ? `(${n}) ` : ''}${ITEMS.find(([to]) => to !== '/' && at.pathname.startsWith(to))?.[1] ?? 'Overview'} | Toagis XV`; }, [n, at.pathname]);
   const projects = (cls: string) => s.ctx.projects.length > 1 && <select className={cls} aria-label="Project" value={s.project} onChange={(e) => s.setProject(e.target.value)}><option value="">All projects</option>{s.ctx.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <header className="mast">
         <button type="button" className="btn icon menu-btn" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(true)}><Menu aria-hidden /></button>
-        <Link className="brand" to={keep('/')} aria-label="AION, overview"><Mark /><span className="hide-sm">AION</span></Link>
+        <Link className="brand" to={keep('/')} aria-label="Toagis XV, overview"><Logo /></Link>
         <OrgPicker />
         {projects('select compact hide-sm')}
         {s.ctx.simulated && <span className="sim hide-sm" title="Infrastructure and metrics come from a simulator">Simulated data</span>}

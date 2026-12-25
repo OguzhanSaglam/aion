@@ -6,11 +6,11 @@ export class SecretBox {
   readonly #key: Buffer;
   readonly #master: string;
   constructor(master: string) {
-    if (master.length < 32) throw new Error('AION_SECRET_KEY must be at least 32 characters');
+    if (master.length < 32) throw new Error('TOAGIS_SECRET_KEY must be at least 32 characters');
     this.#master = master;
-    this.#key = this.derive('aion/secrets/v1');
+    this.#key = this.derive('toagis/secrets/v1');
   }
-  derive(purpose: string): Buffer { return Buffer.from(hkdfSync('sha256', this.#master, 'aion', purpose, 32)); }
+  derive(purpose: string): Buffer { return Buffer.from(hkdfSync('sha256', this.#master, 'toagis', purpose, 32)); }
   seal(plain: string, context: string): string {
     const iv = randomBytes(12);
     const c = createCipheriv('aes-256-gcm', this.#key, iv);
@@ -24,7 +24,7 @@ export class SecretBox {
     d.setAAD(Buffer.from(context));
     d.setAuthTag(raw.subarray(12, 28));
     try { return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8'); }
-    catch { throw new Error('A stored credential could not be decrypted. Was AION_SECRET_KEY changed?'); }
+    catch { throw new Error('A stored credential could not be decrypted. Was TOAGIS_SECRET_KEY changed?'); }
   }
 }
 

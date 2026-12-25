@@ -1,4 +1,4 @@
-# AION Product Requirements Document (PRD)
+# Toagis XV Product Requirements Document (PRD)
 
 ## 1. Scope and release strategy
 
@@ -106,7 +106,7 @@ Acceptance criteria:
 ### Infrastructure Plane
 - Inventory hosts, OS instances, VMs, hypervisors, clusters, nodes, namespaces, pods, containers, GPUs, NICs, storage, endpoints and services.
 - Ingest metrics through OpenTelemetry and Prometheus-compatible interfaces.
-- Integrate existing exporters rather than requiring AION-specific agents for every platform.
+- Integrate existing exporters rather than requiring Toagis XV-specific agents for every platform.
 - Track resource lifecycle and labels.
 - Display data freshness, scrape/collection status and source health.
 - Support Linux and Kubernetes first; Windows, VMware, Nutanix and vendor GPU adapters follow.

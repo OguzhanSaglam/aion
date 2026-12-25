@@ -4,7 +4,7 @@
 - Date: 2026-12-25
 
 ## Context
-AION spans multiple domains, but early development will be constrained by a small team and rapidly changing entity contracts. Premature microservices increase deployment, debugging and consistency costs.
+Toagis XV spans multiple domains, but early development will be constrained by a small team and rapidly changing entity contracts. Premature microservices increase deployment, debugging and consistency costs.
 
 ## Decision
 Implement a modular control-plane application with explicit domain boundaries. Run ingestion and background workers as separate processes if needed, but keep shared domain modules in one repository and initially one deployable codebase.

@@ -1,9 +1,9 @@
 {
-  "name": "@aion/api",
+  "name": "@toagis/api",
   "version": "0.1.0-alpha.1",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
   "main": "src/main.ts",
-  "dependencies": {"@aion/core": "*", "@aion/contracts": "*", "fastify": "^5.12.10", "@fastify/static": "^11.0.0", "@fastify/cookie": "^11.1.6", "@aion/adapter-opentelemetry": "*", "@aion/adapter-prometheus": "*", "jose": "^6.3.1"}
+  "dependencies": {"@toagis/core": "*", "@toagis/contracts": "*", "fastify": "^5.12.10", "@fastify/static": "^11.0.0", "@fastify/cookie": "^11.1.6", "@toagis/adapter-opentelemetry": "*", "@toagis/adapter-prometheus": "*", "jose": "^6.3.1"}
 }

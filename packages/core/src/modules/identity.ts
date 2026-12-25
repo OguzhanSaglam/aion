@@ -1,4 +1,4 @@
-import { type Permission, ROLE_PERMISSIONS, type Role } from '@aion/contracts';
+import { type Permission, ROLE_PERMISSIONS, type Role } from '@toagis/contracts';
 import type { Db, Tx } from '../db.ts';
 import { AppError, newSecret, sha256 } from '../util.ts';
 
@@ -70,7 +70,7 @@ export const listTenants = (db: Db, principal: Principal) =>
 export interface IngestScope { tenantId: string; projectId: string; environmentId: string; tokenId: string }
 
 export async function resolveIngestToken(db: Db, token: string): Promise<IngestScope | null> {
-  if (!token.startsWith('aion_ingest_') || token.length > 200) return null;
+  if (!token.startsWith('toagis_ingest_') || token.length > 200) return null;
   const [t] = await db.system((tx) => tx.query(
     'SELECT id, tenant_id, project_id, environment_id FROM ingest_tokens WHERE token_hash = $1 AND revoked_at IS NULL', [sha256(token)]));
   return t ? { tenantId: t.tenant_id, projectId: t.project_id, environmentId: t.environment_id, tokenId: t.id } : null;
@@ -78,7 +78,7 @@ export async function resolveIngestToken(db: Db, token: string): Promise<IngestS
 
 /** The token is returned once; only its hash is stored. */
 export async function createIngestToken(tx: Tx, scope: Omit<IngestScope, 'tokenId'>, name: string): Promise<{ id: string; token: string }> {
-  const token = newSecret('aion_ingest');
+  const token = newSecret('toagis_ingest');
   const [r] = await tx.query(
     'INSERT INTO ingest_tokens (tenant_id, project_id, environment_id, name, token_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id',
     [scope.tenantId, scope.projectId, scope.environmentId, name, sha256(token)]);

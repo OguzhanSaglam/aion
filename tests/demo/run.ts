@@ -1,14 +1,14 @@
 /** One command, no services: in-process PostgreSQL, simulated upstreams, three hours of history and live traffic. */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect, Runtime, workerLoop } from '@aion/core';
-import { toOtlpLogs, toOtlpTraces, traffic } from '@aion/simulator';
+import { connect, Runtime, workerLoop } from '@toagis/core';
+import { toOtlpLogs, toOtlpTraces, traffic } from '@toagis/simulator';
 import { loadConfig } from '../../apps/api/src/config.ts';
 import { replay, setupDemo } from './seed.ts';
 import { buildServer } from '../../apps/api/src/server.ts';
 
-const env = { AION_DATABASE_URL: 'pglite:', AION_AUTH_MODE: 'dev', AION_LOG_LEVEL: 'warn', ...process.env };
-process.env.AION_LOG_LEVEL = env.AION_LOG_LEVEL;
+const env = { TOAGIS_DATABASE_URL: 'pglite:', TOAGIS_AUTH_MODE: 'dev', TOAGIS_LOG_LEVEL: 'warn', ...process.env };
+process.env.TOAGIS_LOG_LEVEL = env.TOAGIS_LOG_LEVEL;
 const config = loadConfig(env);
 config.webDir ??= join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/dist');
 const db = await connect(config.databaseUrl);
@@ -21,7 +21,7 @@ console.log(`\nReady in ${Math.round((Date.now() - started) / 1000)} s`);
 
 const app = await buildServer({ db, config, runtime });
 await app.listen({ host: config.host, port: config.port });
-console.log(`AION console: ${config.publicUrl}  (all data is simulated)`);
+console.log(`Toagis XV console: ${config.publicUrl}  (all data is simulated)`);
 
 const stop = new AbortController();
 void workerLoop(db, runtime, stop.signal, (level, msg, extra) => app.log[level](extra ?? {}, msg));

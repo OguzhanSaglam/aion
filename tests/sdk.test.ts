@@ -1,5 +1,5 @@
-import { type Db, getRunDetail, listRuns } from '@aion/core';
-import { run } from '@aion/sdk';
+import { type Db, getRunDetail, listRuns } from '@toagis/core';
+import { run } from '@toagis/sdk';
 import { trace } from '@opentelemetry/api';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { resourceFromAttributes } from '@opentelemetry/resources';

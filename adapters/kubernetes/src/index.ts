@@ -2,7 +2,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import {
   type AdapterManifest, type ChangeObservation, type EdgeObservation, type EntityKey, type EntityObservation, type EntityStatus, type InventoryAdapter, type InventorySnapshot, networkReason, type ServiceTarget,
-} from '@aion/contracts';
+} from '@toagis/contracts';
 
 export const manifest: AdapterManifest = {
   type: 'kubernetes',

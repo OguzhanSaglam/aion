@@ -1,5 +1,5 @@
 /*
- * AION console. White paper, hairlines, one typeface.
+ * Toagis XV console. White paper, hairlines, one typeface.
  * Healthy is quiet: color appears when something needs attention, and in the copper of the product itself.
  * Components use roles, never raw values. Rationale in design/DESIGN_SYSTEM.md.
  */
@@ -60,10 +60,10 @@ button, input, select, textarea { font: inherit; font-stretch: inherit; color: i
 .skip { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--paper); color: var(--ink); padding: 8px 14px; } .skip:focus { top: 10px; }
 
 /* Masthead and index */
-.shell { display: grid; grid-template: var(--mast-h) minmax(calc(100dvh - var(--mast-h)), auto) / var(--rail-w) minmax(0, 1fr); }
+.shell { display: grid; grid-template: var(--mast-h) minmax(calc(100dvh - var(--mast-h)), auto) / var(--rail-w) minmax(0, 1fr); background: linear-gradient(var(--field), var(--field)) 0 0 / var(--rail-w) 100% no-repeat; }
 .mast { grid-column: 1 / -1; position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 0 var(--gutter) 0 20px; background: var(--mast); color: var(--mast-text); }
 .mast :focus-visible { outline-color: var(--mast-text); }
-.brand { display: flex; align-items: center; gap: 10px; width: calc(var(--rail-w) - 20px); flex: none; color: inherit; font-size: 17px; font-weight: 720; font-stretch: 122%; letter-spacing: .03em; } .brand:hover { text-decoration: none; } .brand svg { width: 22px; height: 22px; }
+.brand { display: flex; align-items: baseline; gap: 6px; width: calc(var(--rail-w) - 20px); flex: none; color: inherit; font-size: 20px; line-height: 1; font-weight: 680; font-stretch: 112%; } .brand:hover { text-decoration: none; } .brand svg { height: .7em; width: auto; flex: none; }
 .mast .btn { background: transparent; border-color: transparent; color: var(--mast-text); } .mast .btn:hover:not(:disabled), .mast .btn[aria-expanded='true'] { background: var(--mast-2); }
 .mast .org { padding-inline: 10px; margin-left: 6px; font-weight: 600; }
 .mast .select { background-color: transparent; border-color: transparent; color: var(--mast-text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23f7d9c6' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E"); } .mast .select:hover { background-color: var(--mast-2); } .mast .select option { color: #211a17; background: #fff; }
@@ -169,14 +169,14 @@ dialog { border: 0; border-top: 4px solid var(--accent); border-radius: 0; backg
 pre.code { margin: 0; padding: 16px 18px; background: var(--field); overflow-x: auto; font: 13px/1.65 var(--mono); }
 
 /* Account screens */
-.gate { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } .gate-form { display: grid; align-content: center; padding: 48px clamp(24px, 7vw, 112px); } .gate-form > * { width: 100%; max-width: 390px; } .gate .brand { color: var(--accent); width: auto; margin-bottom: 14px; } .gate-art { background: var(--mast); color: #fff; display: grid; align-content: center; padding: 56px; } .gate-art svg { width: 100%; max-width: 620px; margin: auto; }
+.gate { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } .gate-form { display: grid; align-content: center; padding: 48px clamp(24px, 7vw, 112px); } .gate-form > * { width: 100%; max-width: 390px; } .gate .brand { width: auto; margin-bottom: 14px; font-size: 28px; } .gate .brand svg { color: var(--accent); } .gate-art { background: var(--mast); color: #fff; display: grid; align-content: center; padding: 56px; } .gate-art svg { width: 100%; max-width: 620px; margin: auto; }
 .steps { counter-reset: step; } .steps > li { counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 22px 0 34px; border-top: 1px solid var(--ink); } .steps > li::before { content: counter(step); font-size: 22px; line-height: 1; font-weight: 560; font-variant-numeric: tabular-nums; } .steps > li.done::before { content: '✓'; color: var(--accent); }
 
 .only-sm { display: none; } @media (max-width: 1320px) { .mast .btn.find { width: 150px; } }
 @media (max-width: 1100px) { :root { --gutter: 24px; } .c8, .c7, .c6, .c5, .c4 { grid-column: span 12; } }
 @media (max-width: 820px) {
   :root { --gutter: 16px; }
-  .shell { grid-template-columns: minmax(0, 1fr); } .mast { padding: 0 8px; gap: 2px; } .brand { width: auto; } .mast .org { flex: 1; margin: 0; }
+  .shell { grid-template-columns: minmax(0, 1fr); background: none; } .mast { padding: 0 8px; gap: 2px; } .brand { width: auto; padding: 0 8px; } .mast .brand span { display: none; } .mast .brand svg { height: 20px; } .mast .org { flex: 1; margin: 0; }
   .mast .btn.find { width: 42px; padding: 0; justify-content: center; border-color: transparent; }
   .rail { position: fixed; z-index: 50; inset: 0 auto 0 0; height: auto; width: min(290px, 84vw); translate: -100%; transition: translate .16s ease-out; visibility: hidden; } .rail.open { translate: 0; visibility: visible; } .scrim.open { display: block; position: fixed; inset: 0; z-index: 45; background: rgb(40 20 10 / .5); border: 0; } .rail a { min-height: 42px; font-size: 16px; } .rail .project { padding: 0 20px 16px; }
   .btn.menu-btn { display: inline-flex; } .page { padding-block: 24px 60px; gap: 32px; } .page-head > .grow { flex: 1 1 100%; } h1 { font-size: 23px; }

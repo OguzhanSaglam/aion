@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ROLES, type Role } from '@aion/contracts';
+import { ROLES, type Role } from '@toagis/contracts';
 import type { Db, TenantTx, Tx } from '../db.ts';
 import { hashPassword, verifyPassword } from '../secrets.ts';
 import { AppError, badRequest, iso, isoOrNull, newId, newSecret, notFound, sha256 } from '../util.ts';
@@ -84,8 +84,8 @@ export const needsSetup = async (db: Db) => (await db.system((tx) => tx.query('S
 /** Returns the token to print, or null when there is nothing to set up. */
 export async function prepareSetup(db: Db, fixed: string | undefined): Promise<string | null> {
   if (!(await needsSetup(db))) return null;
-  if (fixed && fixed.length < 16) throw new Error('AION_SETUP_TOKEN must be at least 16 characters');
-  const token = fixed ?? newSecret('aion_setup');
+  if (fixed && fixed.length < 16) throw new Error('TOAGIS_SETUP_TOKEN must be at least 16 characters');
+  const token = fixed ?? newSecret('toagis_setup');
   await db.system((tx) => tx.query('INSERT INTO setup_state (id, token_hash) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET token_hash = excluded.token_hash, created_at = now()', [sha256(token)]));
   return token;
 }
@@ -158,7 +158,7 @@ export async function createInvite(tx: TenantTx, access: Access, i: { email: str
   const email = cleanEmail(i.email);
   const role = checkRole(i.role);
   if (i.project_id && !(await tx.query('SELECT 1 FROM projects WHERE tenant_id = $1 AND id = $2', [tx.tenantId, i.project_id])).length) throw notFound('Project');
-  const token = newSecret('aion_invite');
+  const token = newSecret('toagis_invite');
   const id = newId('invt');
   const expires = iso(Date.now() + INVITE_MS);
   await tx.query('INSERT INTO invites (id, tenant_id, email, role, project_id, token_hash, created_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, tx.tenantId, email, role, i.project_id, sha256(token), access.principal.name, expires]);
@@ -206,7 +206,7 @@ export async function acceptInvite(db: Db, token: string, signedIn: (Principal &
  * and an admin of one must not gain access to another through it, so those accounts are left to the server's operator.
  */
 export async function createPasswordReset(db: Db, access: Access, userId: string): Promise<{ token: string; expires_at: string; email: string }> {
-  const token = newSecret('aion_reset');
+  const token = newSecret('toagis_reset');
   const expires = iso(Date.now() + RESET_MS);
   const email = await db.system(async (tx) => {
     const [u] = await tx.query('SELECT u.email, u.password_hash, (SELECT count(DISTINCT m.tenant_id) FROM memberships m WHERE m.user_id = u.id) AS orgs FROM users u WHERE u.id = $1 AND EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.tenant_id = $2)', [userId, access.tenantId]);

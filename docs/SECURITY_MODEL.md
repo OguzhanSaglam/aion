@@ -1,13 +1,13 @@
-# AION Security and Trust Model
+# Toagis XV Security and Trust Model
 
 ## 1. Trust boundaries
 
-- Customer environment ↔ AION collector/gateway.
+- Customer environment ↔ Toagis XV collector/gateway.
 - Tenant ↔ tenant.
 - User role ↔ API and UI.
 - AI investigator ↔ telemetry and metadata.
 - AI recommendation ↔ action broker.
-- AION control plane ↔ customer infrastructure.
+- Toagis XV control plane ↔ customer infrastructure.
 
 ## 2. Defaults
 

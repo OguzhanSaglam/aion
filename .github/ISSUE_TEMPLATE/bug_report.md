@@ -9,7 +9,7 @@ assignees: ""
 ## Summary
 
 ## Environment
-- AION version/commit:
+- Toagis XV version/commit:
 - Deployment mode:
 - Adapter versions:
 

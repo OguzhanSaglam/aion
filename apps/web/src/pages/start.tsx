@@ -4,12 +4,12 @@ import { CopyButton, PageHead, Secret, Status, Tabs } from '../components/ui.tsx
 import { useApi, useKeep, useScope, useSend } from '../lib/scope.tsx';
 import type { Channel, Connection, IngestToken, RunPage } from '../lib/types.ts';
 
-const python = (url: string, token: string) => `# pip install ${url}/sdk/aion_agent_sdk-0.1.0.tar.gz
-import aion
+const python = (url: string, token: string) => `# pip install ${url}/sdk/toagis_agent_sdk-0.1.0.tar.gz
+import toagis
 
-aion.init(endpoint="${url}", token="${token}")
+toagis.init(endpoint="${url}", token="${token}")
 
-with aion.run(agent="my-agent", version="1.0") as run:
+with toagis.run(agent="my-agent", version="1.0") as run:
     with run.model_call(provider="openai", model="gpt-4o",
                         endpoint="api.openai.com") as call:
         ...                       # your model request
@@ -21,12 +21,12 @@ OTEL_EXPORTER_OTLP_ENDPOINT=${url}
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${token}
 
-# AION reads the OpenTelemetry GenAI conventions:
+# Toagis XV reads the OpenTelemetry GenAI conventions:
 # invoke_agent, chat and execute_tool spans become runs, model calls and tool calls.`;
-const ts = (url: string, token: string) => `// npm install ${url}/sdk/aion-sdk.tgz @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-proto
+const ts = (url: string, token: string) => `// npm install ${url}/sdk/toagis-sdk.tgz @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-proto
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
-import { run } from '@aion/sdk';
+import { run } from '@toagis/sdk';
 
 new NodeSDK({ traceExporter: new OTLPTraceExporter({
   url: '${url}/v1/traces', headers: { Authorization: 'Bearer ${token}' },
@@ -65,7 +65,7 @@ export function Start() {
           <div className="row between wrap"><Tabs label="Language" value={lang} options={[['python', 'Python'], ['typescript', 'TypeScript'], ['otel', 'OpenTelemetry']]} onPick={setLang} /><CopyButton text={code} label="Copy code" /></div>
           <pre className="code">{code}</pre>
           <div aria-live="polite">{first ? <Status tone="ok">Received a run of {first.agent_name}. <Link to={keep(`/runs/${encodeURIComponent(first.run.id)}`)}>Open it</Link></Status> : <Status tone="info">Waiting for the first run</Status>}</div></div></li>
-        <li className={conns.data?.items.length ? 'done' : ''}><div className="stack"><h2>Connect your infrastructure</h2><p className="muted">Kubernetes shows which pod and node each run used. Prometheus adds CPU, memory, GPU and model server metrics. AION only reads.</p>{admin && <div><Link className="btn" to={keep('/settings/connections')}>Add a connection</Link></div>}</div></li>
+        <li className={conns.data?.items.length ? 'done' : ''}><div className="stack"><h2>Connect your infrastructure</h2><p className="muted">Kubernetes shows which pod and node each run used. Prometheus adds CPU, memory, GPU and model server metrics. Toagis XV only reads.</p>{admin && <div><Link className="btn" to={keep('/settings/connections')}>Add a connection</Link></div>}</div></li>
         <li className={channels.data?.length ? 'done' : ''}><div className="stack"><h2>Choose who hears about incidents</h2><p className="muted">Send new incidents to Slack or to your on-call tool, and invite the people who will handle them.</p>{can('settings:write') && <div className="row wrap"><Link className="btn" to={keep('/settings/notifications')}>Add a channel</Link><Link className="btn" to={keep('/settings/members')}>Invite people</Link></div>}</div></li>
       </ol></div>
   );

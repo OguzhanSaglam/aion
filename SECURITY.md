@@ -1,7 +1,7 @@
 # Security Policy
 
 ## Status
-AION is an alpha release and has not had an independent security review. The threat model and the tests behind it are in `docs/THREAT_MODEL.md`.
+Toagis XV is an alpha release and has not had an independent security review. The threat model and the tests behind it are in `docs/THREAT_MODEL.md`.
 
 ## Reporting a vulnerability
 Please do not disclose vulnerabilities in public issues. Use the private security reporting mechanism configured in the GitHub repository, or contact the maintainers through the security contact published there.

@@ -1,7 +1,7 @@
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
-import { decodeLogs, decodeTraces, encodeResponse, OtlpDecodeError } from '@aion/adapter-opentelemetry';
-import { AppError, type Db, ingestLogs, ingestTraces, type IngestResult, LIMITS, type RateLimiter, resolveIngestToken } from '@aion/core';
+import { decodeLogs, decodeTraces, encodeResponse, OtlpDecodeError } from '@toagis/adapter-opentelemetry';
+import { AppError, type Db, ingestLogs, ingestTraces, type IngestResult, LIMITS, type RateLimiter, resolveIngestToken } from '@toagis/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { count, observe } from './telemetry.ts';
 
@@ -30,15 +30,15 @@ export async function otlpRoutes(app: FastifyInstance, o: { db: Db; limiter: Rat
       const batch = signal === 'traces' ? decodeTraces(body, type) : decodeLogs(body, type);
       if (batch.items.length > LIMITS.maxItemsPerRequest) throw new AppError(413, 'too_large', `At most ${LIMITS.maxItemsPerRequest} items per request`);
       const wait = o.limiter.take(scope.tenantId, batch.items.length);
-      if (wait) { count('aion_ingest_throttled_total', { signal }); throw Object.assign(new AppError(429, 'rate_limited', 'Ingestion rate limit reached'), { retryAfter: wait }); }
+      if (wait) { count('toagis_ingest_throttled_total', { signal }); throw Object.assign(new AppError(429, 'rate_limited', 'Ingestion rate limit reached'), { retryAfter: wait }); }
       result = signal === 'traces' ? await ingestTraces(o.db, scope, batch as ReturnType<typeof decodeTraces>) : await ingestLogs(o.db, scope, batch as ReturnType<typeof decodeLogs>);
     } catch (e) {
       if (e instanceof OtlpDecodeError) throw new AppError(400, 'bad_request', e.message);
       throw e;
     }
-    count('aion_ingest_items_total', { signal, outcome: 'accepted' }, result.accepted);
-    if (result.rejected) count('aion_ingest_items_total', { signal, outcome: 'rejected' }, result.rejected);
-    observe('aion_ingest_duration_seconds', { signal }, (performance.now() - t0) / 1000);
+    count('toagis_ingest_items_total', { signal, outcome: 'accepted' }, result.accepted);
+    if (result.rejected) count('toagis_ingest_items_total', { signal, outcome: 'rejected' }, result.rejected);
+    observe('toagis_ingest_duration_seconds', { signal }, (performance.now() - t0) / 1000);
     return encodeResponse(signal, type, result.rejected, result.message);
   };
   for (const signal of ['traces', 'logs'] as const) {

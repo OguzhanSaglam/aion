@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import { AppError, type Db, RateLimiter, type Runtime, SecretBox } from '@aion/core';
+import { AppError, type Db, RateLimiter, type Runtime, SecretBox } from '@toagis/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Auth } from './auth.ts';
 import type { Config } from './config.ts';
@@ -13,7 +13,7 @@ export async function buildServer(o: { db: Db; config: Config; runtime: Runtime;
   const { db, config, runtime } = o;
   const app = Fastify({
     bodyLimit: 256 * 1024, trustProxy: config.trustProxy ?? false,
-    logger: o.logger === false ? false : { level: process.env.AION_LOG_LEVEL ?? 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    logger: o.logger === false ? false : { level: process.env.TOAGIS_LOG_LEVEL ?? 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] },
   });
   await app.register(cookie);
   app.addHook('onSend', async (_req, reply) => {
@@ -22,7 +22,7 @@ export async function buildServer(o: { db: Db; config: Config; runtime: Runtime;
     if (config.publicUrl.startsWith('https:')) reply.header('strict-transport-security', 'max-age=31536000');
   });
   app.addHook('onResponse', async (req, reply) => {
-    if (req.routeOptions.url) observe('aion_http_request_duration_seconds', { method: req.method, route: req.routeOptions.url, status: `${Math.floor(reply.statusCode / 100)}xx` }, reply.elapsedTime / 1000);
+    if (req.routeOptions.url) observe('toagis_http_request_duration_seconds', { method: req.method, route: req.routeOptions.url, status: `${Math.floor(reply.statusCode / 100)}xx` }, reply.elapsedTime / 1000);
   });
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { validation?: unknown; statusCode?: number };

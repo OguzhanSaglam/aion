@@ -1,5 +1,5 @@
-import type { Relationship, RelationshipType } from '@aion/contracts';
-import { traverse } from '@aion/graph';
+import type { Relationship, RelationshipType } from '@toagis/contracts';
+import { traverse } from '@toagis/graph';
 import { describe, expect, it } from 'vitest';
 
 const at = (m: number) => Date.UTC(2026, 0, 1, 10, m);

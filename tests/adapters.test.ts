@@ -4,10 +4,10 @@ import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KubernetesAdapter } from '@aion/adapter-kubernetes';
-import { LinuxAdapter } from '@aion/adapter-linux';
-import { DcgmGpuAdapter, METRICS, parseSample, PrometheusClient, q } from '@aion/adapter-prometheus';
-import { startUpstreams, type Upstreams, World } from '@aion/simulator';
+import { KubernetesAdapter } from '@toagis/adapter-kubernetes';
+import { LinuxAdapter } from '@toagis/adapter-linux';
+import { DcgmGpuAdapter, METRICS, parseSample, PrometheusClient, q } from '@toagis/adapter-prometheus';
+import { startUpstreams, type Upstreams, World } from '@toagis/simulator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const t0 = Date.UTC(2026, 5, 1, 12);
@@ -46,7 +46,7 @@ describe('Kubernetes adapter', () => {
     expect(up.requests.some((r) => /secrets|configmaps|exec|log/.test(r.path))).toBe(false);
   });
   it('trusts a cluster by its own certificate authority, and only then', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'aion-'));
+    const dir = mkdtempSync(join(tmpdir(), 'toagis-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=cluster', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'k'), '-out', join(dir, 'c')], { stdio: 'ignore' });
     const [key, cert] = [readFileSync(join(dir, 'k'), 'utf8'), readFileSync(join(dir, 'c'), 'utf8')];
     let auth = '';

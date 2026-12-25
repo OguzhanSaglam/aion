@@ -1,8 +1,8 @@
-# AION Reference Architecture
+# Toagis XV Reference Architecture
 
 ## 1. Architecture summary
 
-AION should begin as a **modular control-plane application** backed by proven telemetry systems. Avoid splitting every domain into a microservice before scale or team boundaries justify it.
+Toagis XV should begin as a **modular control-plane application** backed by proven telemetry systems. Avoid splitting every domain into a microservice before scale or team boundaries justify it.
 
 ```mermaid
 flowchart TB
@@ -21,7 +21,7 @@ flowchart TB
     ADP["Vendor adapters"]
   end
 
-  subgraph AION["AION Control Plane"]
+  subgraph Toagis XV["Toagis XV Control Plane"]
     ING["Ingestion API"]
     NORM["Normalization and identity resolver"]
     GRAPH["Entity and dependency graph"]
@@ -41,7 +41,7 @@ flowchart TB
     OBJ[("Object storage")]
   end
 
-  UI["AION Web Console"]
+  UI["Toagis XV Web Console"]
 
   SDK --> OTEL
   APP --> OTEL
@@ -88,7 +88,7 @@ Captures semantic execution data:
 - Token usage and latency.
 - Outcome, error class and status.
 
-Prefer OTLP traces with stable semantic attributes. Add a thin AION SDK for frameworks that need lifecycle events not naturally represented by spans. Do not require raw prompts or model responses to be collected.
+Prefer OTLP traces with stable semantic attributes. Add a thin Toagis XV SDK for frameworks that need lifecycle events not naturally represented by spans. Do not require raw prompts or model responses to be collected.
 
 ### B. Infrastructure Plane
 Collects:
@@ -100,7 +100,7 @@ Collects:
 - Model server queue and inference metrics.
 - Databases, caches and brokers.
 
-Use exporters and adapters. The AION collector should be optional; the OpenTelemetry Collector is the preferred gateway for telemetry.
+Use exporters and adapters. The Toagis XV collector should be optional; the OpenTelemetry Collector is the preferred gateway for telemetry.
 
 ### C. Correlation & Intelligence Engine
 This is the core product IP:
@@ -130,7 +130,7 @@ This is the core product IP:
 - Optional Tempo and Loki profiles.
 
 ### Small production / single cluster
-- AION API and workers as separate Kubernetes deployments.
+- Toagis XV API and workers as separate Kubernetes deployments.
 - PostgreSQL managed or HA.
 - OTEL Collector as DaemonSet and gateway.
 - Existing metrics/logs/traces backends reused.
@@ -169,12 +169,12 @@ Split modules into separate deployables only when throughput, ownership or isola
 | Users, tenants, projects, policies | PostgreSQL | Transactions and relational integrity | Tenant key on every row |
 | Entity inventory and graph edges | PostgreSQL | Strong consistency and flexible indexed queries | Add graph DB only after query evidence |
 | Metrics | Prometheus-compatible backend | Mature time-series ecosystem | Remote write / query API |
-| Traces | Tempo-compatible or customer OTLP backend | Avoid rebuilding trace storage | Keep trace IDs in AION metadata |
+| Traces | Tempo-compatible or customer OTLP backend | Avoid rebuilding trace storage | Keep trace IDs in Toagis XV metadata |
 | Logs | Loki-compatible or customer log backend | Existing log ecosystem | Do not duplicate large log payloads |
 | High-volume events | ClickHouse later | Efficient analytical queries | Introduce when PostgreSQL is no longer appropriate |
 | Exports / long-term artifacts | S3-compatible object store | Cheap retention | Encrypt and apply lifecycle policies |
 
-Avoid copying every metric, log and trace into a proprietary AION database. Store references and normalized metadata where possible.
+Avoid copying every metric, log and trace into a proprietary Toagis XV database. Store references and normalized metadata where possible.
 
 ## 6. Ingestion patterns
 
@@ -212,7 +212,7 @@ All endpoints require authentication, tenant scoping, authorization and paginati
 
 ## 8. Resilience and backpressure
 
-- OTEL Collector queues and retries should absorb temporary AION API unavailability.
+- OTEL Collector queues and retries should absorb temporary Toagis XV API unavailability.
 - Ingestion endpoints must be idempotent where possible.
 - Apply per-tenant rate limits and payload size limits.
 - Use bounded queues and explicit drop/overflow policies.
@@ -220,9 +220,9 @@ All endpoints require authentication, tenant scoping, authorization and paginati
 - Never allow a noisy tenant to starve all other tenants.
 - Separate control-plane availability from telemetry backend availability.
 
-## 9. Observability of AION itself
+## 9. Observability of Toagis XV itself
 
-AION must instrument:
+Toagis XV must instrument:
 - Ingestion throughput, latency, rejected payloads and queue depth.
 - Correlation job duration, backlog and unresolved relationship count.
 - Query latency and backend error rates.
@@ -230,4 +230,4 @@ AION must instrument:
 - AI investigation latency, model/provider, token usage and cost estimate.
 - Action broker execution outcomes and approval latency.
 
-AION must be able to monitor itself without requiring its own AI investigator to be operational.
+Toagis XV must be able to monitor itself without requiring its own AI investigator to be operational.

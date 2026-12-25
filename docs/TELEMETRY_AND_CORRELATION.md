@@ -2,7 +2,7 @@
 
 ## 1. Agent instrumentation
 
-AION should not force developers to adopt one agent framework. Provide:
+Toagis XV should not force developers to adopt one agent framework. Provide:
 - OTLP-first instrumentation examples.
 - A small language SDK (start with Python and TypeScript).
 - Framework adapters where lifecycle hooks are stable.
@@ -23,17 +23,17 @@ AION should not force developers to adopt one agent framework. Provide:
 | Memory retrieval | `agent.memory.retrieve` |
 | Guardrail evaluation | `agent.guardrail.evaluate` |
 
-Semantic convention names evolve. AION should pin and document the convention version it supports, accept unknown attributes, and map upstream conventions through a versioned normalization layer.
+Semantic convention names evolve. Toagis XV should pin and document the convention version it supports, accept unknown attributes, and map upstream conventions through a versioned normalization layer.
 
 ## 2. Minimum agent attributes
 
-- `aion.agent.id`
-- `aion.agent.name`
-- `aion.agent.version`
-- `aion.run.id`
-- `aion.task.id` (when applicable)
-- `aion.parent_run.id` (when delegated)
-- `aion.project.id`
+- `toagis.agent.id`
+- `toagis.agent.name`
+- `toagis.agent.version`
+- `toagis.run.id`
+- `toagis.task.id` (when applicable)
+- `toagis.parent_run.id` (when delegated)
+- `toagis.project.id`
 - `deployment.environment`
 - `gen_ai.provider.name`
 - `gen_ai.request.model`
@@ -41,7 +41,7 @@ Semantic convention names evolve. AION should pin and document the convention ve
 - `gen_ai.usage.input_tokens`
 - `gen_ai.usage.output_tokens`
 - `error.type`
-- `aion.outcome`
+- `toagis.outcome`
 
 Avoid collecting prompt/response bodies by default. If payload capture is ever added, it must be opt-in, redacted, retention-limited and clearly surfaced.
 
@@ -81,13 +81,13 @@ Adapter compatibility must be validated against current upstream documentation b
 - SDK attaches run ID and trace context.
 - OTLP resource includes `k8s.pod.uid`, namespace and container ID.
 - Kubernetes adapter maps pod UID to node UID.
-- AION creates time-bounded `RUNS_AS` and `SCHEDULED_ON` edges.
+- Toagis XV creates time-bounded `RUNS_AS` and `SCHEDULED_ON` edges.
 
 ### Example B — Agent to GPU
 - Agent run maps to pod and container.
 - Model endpoint maps to inference server deployment.
 - Inference server maps to process and GPU device via exporter/runtime data.
-- AION shows the agent's dependency on the GPU-backed endpoint.
+- Toagis XV shows the agent's dependency on the GPU-backed endpoint.
 - If direct per-request-to-device mapping is absent, show endpoint dependency rather than assert that the agent owns a precise VRAM quantity.
 
 ### Example C — Slow model request
@@ -95,7 +95,7 @@ Adapter compatibility must be validated against current upstream documentation b
 - Inference server metrics show queue depth and concurrency.
 - GPU metrics show utilization and memory pressure.
 - Network telemetry shows endpoint RTT where available.
-- AION produces ranked hypotheses with evidence and counter-evidence.
+- Toagis XV produces ranked hypotheses with evidence and counter-evidence.
 
 ## 6. Data quality and gaps
 

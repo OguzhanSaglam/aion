@@ -1,5 +1,5 @@
 export type Theme = 'light' | 'dark' | 'system';
-const KEY = 'aion.theme';
+const KEY = 'toagis.theme';
 const device = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
 export const theme = (): Theme => { try { const v = localStorage.getItem(KEY); return v === 'dark' || v === 'system' ? v : 'light'; } catch { return 'light'; } };
 export function applyTheme(t: Theme = theme()): void {

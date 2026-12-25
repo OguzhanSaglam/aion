@@ -15,7 +15,7 @@ Not included yet: Windows, VMware, Nutanix, AMD GPUs, TGI, Ollama, database expo
 
 ## How spans become runs
 
-| AION | Recognized from |
+| Toagis XV | Recognized from |
 |---|---|
 | Run | `agent.run`, or `gen_ai.operation.name` = `invoke_agent`, `invoke_workflow` |
 | Model call | `gen_ai.request`, or `chat`, `generate_content`, `text_completion`, `embeddings`, `realtime_inference` |
@@ -23,7 +23,7 @@ Not included yet: Windows, VMware, Nutanix, AMD GPUs, TGI, Ollama, database expo
 | MCP call | `mcp.call`, or any span with `mcp.method.name` |
 | Step, handoff, retry, memory, guardrail | `agent.step`, `agent.handoff`, `agent.retry`, `agent.memory.retrieve`, `agent.guardrail.evaluate` |
 
-The mapping is in one file, `adapters/opentelemetry/src/normalize.ts`. Queue wait has no upstream convention; AION reads `aion.model.queue_wait_ms`.
+The mapping is in one file, `adapters/opentelemetry/src/normalize.ts`. Queue wait has no upstream convention; Toagis XV reads `toagis.model.queue_wait_ms`.
 
 ## How certain a link is
 
@@ -35,4 +35,4 @@ The mapping is in one file, `adapters/opentelemetry/src/normalize.ts`. Queue wai
 
 ## Webhooks
 
-A JSON body with `event`, `at`, `organization`, `incident` and `url`. To verify `X-Aion-Signature: t=<seconds>,v1=<hex>`, compute HMAC-SHA256 of `<t>.<raw body>` with the signing key, compare in constant time and refuse old timestamps. `X-Aion-Delivery` is the same for every retry of one message.
+A JSON body with `event`, `at`, `organization`, `incident` and `url`. To verify `X-Toagis-Signature: t=<seconds>,v1=<hex>`, compute HMAC-SHA256 of `<t>.<raw body>` with the signing key, compare in constant time and refuse old timestamps. `X-Toagis-Delivery` is the same for every retry of one message.

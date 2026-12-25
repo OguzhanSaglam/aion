@@ -19,7 +19,7 @@ COPY . .
 RUN npm run build
 # Leaves only what the API and worker load at run time. The simulator is not part of the image.
 RUN rm -rf node_modules packages/simulator packages/sdk-typescript packages/sdk-python tests scripts \
-  && npm ci --omit=dev --no-audit --no-fund --workspace=@aion/api --workspace=@aion/worker
+  && npm ci --omit=dev --no-audit --no-fund --workspace=@toagis/api --workspace=@toagis/worker
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production PORT=8080

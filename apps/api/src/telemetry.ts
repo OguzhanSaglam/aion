@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 
-/** AION's own metrics, in Prometheus text format. Labels are fixed sets, so cardinality stays bounded. */
+/** Toagis XV's own metrics, in Prometheus text format. Labels are fixed sets, so cardinality stays bounded. */
 const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 const counters = new Map<string, number>();
 const histograms = new Map<string, { counts: number[]; sum: number; n: number }>();

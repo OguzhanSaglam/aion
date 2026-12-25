@@ -1,8 +1,8 @@
-# AION UX Concepts and Screen Specifications
+# Toagis XV UX Concepts and Screen Specifications
 
 ## 1. Experience direction
 
-AION should feel like a serious infrastructure operations console with a distinct agent-execution layer. The interface is information-dense but calm: clear hierarchy, restrained color, compact tables, strong typography, and a graph that is useful rather than decorative.
+Toagis XV should feel like a serious infrastructure operations console with a distinct agent-execution layer. The interface is information-dense but calm: clear hierarchy, restrained color, compact tables, strong typography, and a graph that is useful rather than decorative.
 
 The primary user journey is **symptom → execution → infrastructure → dependency → evidence → safe action**.
 

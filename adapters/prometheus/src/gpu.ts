@@ -1,4 +1,4 @@
-import type { AdapterManifest, EdgeObservation, EntityObservation, InventoryAdapter, InventorySnapshot, MetricsBackend } from '@aion/contracts';
+import type { AdapterManifest, EdgeObservation, EntityObservation, InventoryAdapter, InventorySnapshot, MetricsBackend } from '@toagis/contracts';
 
 export const gpuManifest: AdapterManifest = {
   type: 'nvidia-dcgm',
@@ -12,7 +12,7 @@ export const gpuManifest: AdapterManifest = {
   default_interval_seconds: 30,
   retry: 'Skips the cycle and reports the error; the next cycle retries.',
   limitations: [
-    'Utilization and VRAM are device-level. AION never divides them between agent runs.',
+    'Utilization and VRAM are device-level. Toagis XV never divides them between agent runs.',
     'With time-slicing, MPS or MIG several pods can share a device; each is listed as a user of the device without a share.',
     'dcgm-exporter reports unsupported fields as a sentinel value, which is shown as unavailable.',
   ],

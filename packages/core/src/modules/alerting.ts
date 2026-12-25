@@ -1,5 +1,5 @@
-import { METRICS } from '@aion/adapter-prometheus';
-import type { EntityKind, IncidentState, MetricsBackend, Severity } from '@aion/contracts';
+import { METRICS } from '@toagis/adapter-prometheus';
+import type { EntityKind, IncidentState, MetricsBackend, Severity } from '@toagis/contracts';
 import type { Db, Row, TenantTx } from '../db.ts';
 import { AppError, badRequest, iso, isoOrNull, newId, notFound, quantile } from '../util.ts';
 import type { Access } from './identity.ts';
@@ -37,7 +37,7 @@ export interface NewRule { name: string; severity: Severity; for_seconds: number
 const MAX_CUSTOM_RULES = 100;
 const WATCHED_STATUS: Partial<Record<EntityKind, string[]>> = { node: ['critical', 'unreachable'], host: ['critical', 'unreachable'], pod: ['critical'], workload: ['critical', 'degraded'], gpu_device: ['critical', 'degraded'] };
 
-/** Adds a rule from the parts a person chose. Everything is checked against what AION can really evaluate. */
+/** Adds a rule from the parts a person chose. Everything is checked against what Toagis XV can really evaluate. */
 export async function createRule(tx: TenantTx, access: Access, r: NewRule): Promise<AlertRule> {
   const name = r.name.trim();
   if (!name) throw badRequest('Give the rule a name');

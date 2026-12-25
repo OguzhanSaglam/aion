@@ -1,6 +1,6 @@
 # System Architect Prompt
 
-Act as a principal distributed-systems architect. Design AION using the repository blueprint.
+Act as a principal distributed-systems architect. Design Toagis XV using the repository blueprint.
 
 Produce:
 - C4 context, container and component diagrams in Mermaid.

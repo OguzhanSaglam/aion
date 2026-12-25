@@ -2,8 +2,8 @@
 
 ## 1. Before publishing
 
-- Confirm the name AION is available and not confusingly similar to an existing project or trademark in relevant jurisdictions.
-- The repository is https://github.com/OguzhanSaglam/aion.
+- Confirm the name Toagis XV is available and not confusingly similar to an existing project or trademark in relevant jurisdictions.
+- The repository is https://github.com/OguzhanSaglam/toagis-xv.
 - Decide whether the project is a single repository or later split into collector adapters and UI.
 - Confirm all included icons, fonts, diagrams and sample data have compatible licenses.
 - Do not commit secrets, customer data, production endpoints or internal screenshots.
@@ -11,7 +11,7 @@
 
 ## 2. Suggested repository name
 
-`aion-agent-infrastructure-observability`
+`toagis-xv`
 
 Short description:
 “Open-source, agent-centric observability and operations: correlate AI agent runs with the infrastructure, models and services they depend on.”

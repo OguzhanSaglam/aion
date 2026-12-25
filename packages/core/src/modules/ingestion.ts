@@ -1,4 +1,4 @@
-import { type Decoded, normalizeSpan, type OtlpLog, type OtlpSpan, redactAttributes, redactText } from '@aion/adapter-opentelemetry';
+import { type Decoded, normalizeSpan, type OtlpLog, type OtlpSpan, redactAttributes, redactText } from '@toagis/adapter-opentelemetry';
 import type { Db, TenantTx } from '../db.ts';
 import { iso, sha256 } from '../util.ts';
 import type { IngestScope } from './identity.ts';
@@ -47,7 +47,7 @@ async function recordStats(tx: TenantTx, signal: string, now: Date, accepted: nu
 }
 
 /** The token decides tenant and project. A payload that claims another tenant is refused, not remapped. */
-const claimsOtherTenant = (scope: IngestScope, ...sources: Record<string, unknown>[]) => sources.some((a) => a['aion.tenant_id'] !== undefined && a['aion.tenant_id'] !== scope.tenantId);
+const claimsOtherTenant = (scope: IngestScope, ...sources: Record<string, unknown>[]) => sources.some((a) => a['toagis.tenant_id'] !== undefined && a['toagis.tenant_id'] !== scope.tenantId);
 
 export async function ingestTraces(db: Db, scope: IngestScope, batch: Decoded<OtlpSpan>, now = new Date()): Promise<IngestResult> {
   return db.tenant(scope.tenantId, async (tx) => {
@@ -57,7 +57,7 @@ export async function ingestTraces(db: Db, scope: IngestScope, batch: Decoded<Ot
     const rows = new Map<string, Record<string, unknown>>();
     let newest = 0;
     for (const s of batch.items) {
-      if (claimsOtherTenant(scope, s.attributes, s.resource)) { rejected.add('aion.tenant_id does not match the token'); continue; }
+      if (claimsOtherTenant(scope, s.attributes, s.resource)) { rejected.add('toagis.tenant_id does not match the token'); continue; }
       if (s.startMs > +now + LIMITS.maxFutureMs) { rejected.add('span starts in the future; check the sender clock'); continue; }
       const a = redactAttributes(s.attributes);
       const r = redactAttributes(s.resource);
@@ -95,8 +95,8 @@ export async function ingestLogs(db: Db, scope: IngestScope, batch: Decoded<Otlp
     let dropped = 0;
     const rows = new Map<string, Record<string, unknown>>();
     for (const l of batch.items) {
-      if (claimsOtherTenant(scope, l.attributes, l.resource)) { rejected.add('aion.tenant_id does not match the token'); continue; }
-      // General logs belong in a log backend. AION keeps only records it can tie to a trace.
+      if (claimsOtherTenant(scope, l.attributes, l.resource)) { rejected.add('toagis.tenant_id does not match the token'); continue; }
+      // General logs belong in a log backend. Toagis XV keeps only records it can tie to a trace.
       if (!l.traceId) { rejected.add('log record has no trace context'); continue; }
       const a = redactAttributes(l.attributes);
       dropped += a.dropped;

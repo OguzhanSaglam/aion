@@ -1,8 +1,8 @@
 import type {
   ActionDefinition, AdapterManifest, AgentRun, Entity, EntityKind, EntityStatus, EvidenceItem, IncidentState, InvestigationResult, LatencyBreakdown, MetricSeries, Permission, PolicyDecision, Relationship, RelationshipType, ResolutionMethod, RiskLevel, Role, Severity, TimelineItem,
-} from '@aion/contracts';
+} from '@toagis/contracts';
 
-export type * from '@aion/contracts';
+export type * from '@toagis/contracts';
 export interface AuthState { mode: 'local' | 'oidc' | 'dev'; needs_setup: boolean; user: { name: string; subject: string } | null }
 export interface Me { user: { name: string; subject: string }; tenants: { id: string; name: string }[]; auth_mode: string }
 export interface Context { tenant: { id: string; name: string; read_only_mode: boolean; span_retention_days: number; entity_retention_days: number }; projects: { id: string; name: string }[]; environments: { id: string; name: string; project_id: string }[]; permissions: Permission[]; roles: { role: Role; projectId: string | null }[]; simulated: boolean; semconv: string; server_time: string }

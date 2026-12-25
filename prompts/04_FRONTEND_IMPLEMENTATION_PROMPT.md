@@ -1,6 +1,6 @@
 # Frontend Implementation Prompt
 
-Act as a senior frontend engineer. Implement the AION web console from the UX specifications.
+Act as a senior frontend engineer. Implement the Toagis XV web console from the UX specifications.
 
 Requirements:
 - React + TypeScript.

@@ -1,9 +1,9 @@
 {
-  "name": "@aion/adapter-opentelemetry",
+  "name": "@toagis/adapter-opentelemetry",
   "version": "0.1.0-alpha.1",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": {"@aion/contracts": "*", "protobufjs": "^8.8.1"}
+  "dependencies": {"@toagis/contracts": "*", "protobufjs": "^8.8.1"}
 }

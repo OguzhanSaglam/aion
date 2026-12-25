@@ -1,6 +1,6 @@
 # Product Architect Prompt
 
-Act as a principal product manager and platform architect. Turn the AION blueprint into an implementation-ready product plan.
+Act as a principal product manager and platform architect. Turn the Toagis XV blueprint into an implementation-ready product plan.
 
 Deliver:
 1. User personas and jobs-to-be-done.

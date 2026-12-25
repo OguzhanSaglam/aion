@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ .Release.Name }}-migrate
-  labels: {{ include "aion.labels" . | nindent 4 }}
+  labels: {{ include "toagis.labels" . | nindent 4 }}
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
@@ -12,17 +12,17 @@ spec:
     metadata: { labels: { app.kubernetes.io/component: migrate } }
     spec:
       restartPolicy: Never
-      {{- include "aion.pod" . | nindent 6 }}
+      {{- include "toagis.pod" . | nindent 6 }}
       containers:
         - name: migrate
           command: [node, apps/api/src/migrate.ts]
-          {{- include "aion.container" . | nindent 10 }}
+          {{- include "toagis.container" . | nindent 10 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Release.Name }}-api
-  labels: {{ include "aion.labels" . | nindent 4 }}
+  labels: {{ include "toagis.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.api.replicas }}
   selector: { matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api } }
@@ -30,12 +30,12 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/component: api
-        {{- include "aion.labels" . | nindent 8 }}
+        {{- include "toagis.labels" . | nindent 8 }}
     spec:
-      {{- include "aion.pod" . | nindent 6 }}
+      {{- include "toagis.pod" . | nindent 6 }}
       containers:
         - name: api
-          {{- include "aion.container" . | nindent 10 }}
+          {{- include "toagis.container" . | nindent 10 }}
           ports: [{ name: http, containerPort: 8080 }]
           readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
           livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 15 }
@@ -45,7 +45,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Release.Name }}-worker
-  labels: {{ include "aion.labels" . | nindent 4 }}
+  labels: {{ include "toagis.labels" . | nindent 4 }}
 spec:
   # A lease lets only one worker act at a time, so a second replica is a standby.
   replicas: 1
@@ -54,20 +54,20 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/component: worker
-        {{- include "aion.labels" . | nindent 8 }}
+        {{- include "toagis.labels" . | nindent 8 }}
     spec:
-      {{- include "aion.pod" . | nindent 6 }}
+      {{- include "toagis.pod" . | nindent 6 }}
       containers:
         - name: worker
           command: [node, apps/worker/src/main.ts]
-          {{- include "aion.container" . | nindent 10 }}
+          {{- include "toagis.container" . | nindent 10 }}
           resources: {{ toYaml .Values.worker.resources | nindent 12 }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ .Release.Name }}
-  labels: {{ include "aion.labels" . | nindent 4 }}
+  labels: {{ include "toagis.labels" . | nindent 4 }}
 spec:
   selector: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
   ports: [{ name: http, port: 80, targetPort: http }]
@@ -77,7 +77,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Name }}
-  labels: {{ include "aion.labels" . | nindent 4 }}
+  labels: {{ include "toagis.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations: {{ toYaml . | nindent 4 }}
   {{- end }}

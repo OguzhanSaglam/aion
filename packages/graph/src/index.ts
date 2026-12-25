@@ -6,7 +6,7 @@
  *  2. Validity is intersected along the whole path. A run that ended at 10:05 is not affected by a
  *     node its pod moved to at 10:30, even though both edges overlap a 10:00-11:00 window.
  */
-import type { Relationship, RelationshipType } from '@aion/contracts';
+import type { Relationship, RelationshipType } from '@toagis/contracts';
 
 export interface Interval { from: number; to: number }
 export type Direction = 'dependencies' | 'dependents';

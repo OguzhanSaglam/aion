@@ -1,7 +1,7 @@
 /** The PRD's MVP exit criteria, checked against three replayed hours of the simulated environment. */
-import { contractErrors } from '@aion/contracts/validate';
-import type { EvidenceItem, InvestigationResult } from '@aion/contracts';
-import { createNarrator, type Db, type Investigation, Runtime, verifyAudit } from '@aion/core';
+import { contractErrors } from '@toagis/contracts/validate';
+import type { EvidenceItem, InvestigationResult } from '@toagis/contracts';
+import { createNarrator, type Db, type Investigation, Runtime, verifyAudit } from '@toagis/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_TENANT, OTHER_TENANT, replay, setupDemo, type Demo } from './demo/seed.ts';
 import { freshDb, server } from './helpers.ts';
