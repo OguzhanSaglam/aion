@@ -5,6 +5,7 @@
 *.pem
 *.key
 secrets/
+deploy/docker-compose/backups/
 credentials/
 
 # Runtime / build

@@ -65,7 +65,7 @@ export const Secret = ({ value }: { value: string }) => <div className="secret">
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal?.(); if (!open && d.open) d.close(); }, [open]);
+  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) { d.showModal?.(); d.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')?.focus(); } if (!open && d.open) d.close(); }, [open]);
   if (!open) return null;
   return <dialog ref={ref} aria-labelledby={id} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}><div className="inner"><div className="row between"><h2 id={id}>{title}</h2><button type="button" className="btn quiet icon" aria-label="Close" onClick={onClose}><X aria-hidden /></button></div>{children}</div></dialog>;
 }

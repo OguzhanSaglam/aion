@@ -63,7 +63,7 @@ export const METRICS: readonly MetricDefinition[] = [
 
   { key: 'gpu_utilization', title: 'GPU utilization', unit: 'percent', kinds: GPU, measurement: 'measured',
     query: (s) => withSel(gpu(s), (l) => `max(DCGM_FI_DEV_GPU_UTIL${l})`) },
-  { key: 'gpu_memory', title: 'VRAM used', unit: 'percent', kinds: GPU, measurement: 'derived',
+  { key: 'gpu_memory', title: 'VRAM utilization', unit: 'percent', kinds: GPU, measurement: 'derived',
     query: (s) => withSel(gpu(s), (l) => `100 * max(DCGM_FI_DEV_FB_USED${l}) / (max(DCGM_FI_DEV_FB_USED${l}) + max(DCGM_FI_DEV_FB_FREE${l}))`) },
   { key: 'gpu_memory_bytes', title: 'VRAM used', unit: 'bytes', kinds: GPU, measurement: 'measured',
     query: (s) => withSel(gpu(s), (l) => `max(DCGM_FI_DEV_FB_USED${l}) * 1048576`) },

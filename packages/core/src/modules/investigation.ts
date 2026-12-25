@@ -101,7 +101,11 @@ export async function investigate(db: Db, access: Access, o: { type: 'incident' 
     for (const n of watched) selectors.set(n.id, await selectorFor(tx, n, { from: baselineFrom, to: w.to }));
     return { subject, nodes, reach, edges: [...edges.values()], truncated, changes, runs, calls, logs, watched, baselineFrom, selectors, policies: await listPolicies(tx) };
   });
-  const { subject, nodes, changes, runs, calls } = ctx;
+  const { subject, nodes, changes, calls } = ctx;
+  // Failed runs that raised an agent alert start the search. They count as affected only if they also depended on
+  // the infrastructure in question; otherwise they stay what they are, the content of that alert.
+  const dependent = new Set([...ctx.reach.values()].flatMap((m) => [...m.keys()]));
+  const runs = subject.type === 'run' || !subject.alerts.some((a) => a.entity.kind !== 'agent') ? ctx.runs : ctx.runs.filter((r) => dependent.has(r.entity_id));
   const w = subject.window;
   if (ctx.truncated) limitations.push('The dependency graph was larger than the query limit, so some affected resources may be missing.');
 

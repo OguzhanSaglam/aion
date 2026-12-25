@@ -56,7 +56,7 @@ export function EntityPage() {
   const [edge, setEdge] = useState<Relationship | null>(null);
   return (
     <div className="page"><Load q={q} height={420}>{({ entity: e, relationships, alerts, changes }) => (
-      <div style={{ display: 'grid', gap: 26 }}>
+      <div className="stack" style={{ gap: 26 }}>
         <div className="page-head"><div className="grow"><h1 className="wrap-any">{shortName(e.kind, e.name)}</h1><div className="row wrap" style={{ gap: '4px 16px', marginTop: 5 }}>{!isAgent && <Health status={e.status} />}<span className="muted">{KIND[e.kind]}</span>{Boolean(e.attributes.source_status) && !isAgent && <span className="small muted">{String(e.attributes.source_status)}</span>}<span className="small faint">Last seen <Time at={e.last_seen_at} /></span></div></div>
           {!isAgent && can('export:read') && <a className="btn" href={`/api/v1/entities/${e.id}/impact/export?tenant=${tenant}&${windowParams()}`} download><Download aria-hidden />Export impact</a>}</div>
         {e.status === 'stale' && <Notice tone="warn">No source has reported this resource for a while. It may be fine; AION cannot tell.</Notice>}

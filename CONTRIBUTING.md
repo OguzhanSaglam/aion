@@ -15,6 +15,13 @@ Thanks for your interest.
 - Do not add credentials, production endpoints or customer data.
 - Include licensing/provenance information for new assets.
 
+## Working on the code
+`npm ci`, then `npm run simulate` for a console with simulated data. Before a pull request run
+`npm run lint`, `npm run typecheck` and `npm test`. To run the server tests on a real server, set
+`TEST_DATABASE_URL`. Database changes are new files in `packages/core/migrations`; never edit one that
+was released. Every new tenant-owned table needs `tenant_id` and a row-level security policy, which a
+test checks.
+
 ## Code expectations
 - Prefer typed contracts.
 - Enforce tenant scope at repository boundaries.

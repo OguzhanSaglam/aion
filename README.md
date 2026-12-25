@@ -1,12 +1,31 @@
 # AION — Unified AI Agent & Infrastructure Operations
 
-> **Working title / concept blueprint.** AION is an agent-centric observability and operations control plane that correlates AI agent activity with the infrastructure, models, tools and services on which that activity depends.
+AION connects what your AI agents do with the machines they do it on. It answers one question:
 
-AION is designed to answer one operational question exceptionally well:
+**This agent is slow, stuck, failing or expensive. What is it doing, where is it running, what does it depend on, and what is the safest next step?**
 
-**“This agent is slow, stuck, failing or expensive — what exactly is it doing, where is it running, which dependencies are involved, what resource is it consuming, and what is the safest next action?”**
+![Overview: agents, the services they call, and the machines underneath](docs/images/overview.png)
 
-This repository is a product, UX, architecture and implementation blueprint for an open-source project. It is not a claim that the described product has already been implemented.
+## Install
+
+You need one Linux machine with Docker and a domain that points to it.
+
+```sh
+cd deploy/docker-compose
+./install.sh aion.example.com
+```
+
+The script creates the secrets, starts AION with TLS and prints a setup token. Open the address, enter the token and create your organization. **Get started** then takes you through sending a first run.
+
+[Installation](docs/INSTALL.md) covers Kubernetes, single sign-on and connecting clusters. [Operations](docs/OPERATIONS.md) covers backup, upgrades and monitoring. Türkçe: [Kurulum](docs/KURULUM.md).
+
+## Status
+
+Alpha, 0.1.0. What is known to work, and what has not been tried, is listed in [Verification](docs/VERIFICATION.md). In short:
+
+- The application, its database rules and both SDKs are tested end to end on PostgreSQL 16.
+- The Kubernetes, Prometheus and DCGM adapters are tested against recorded API shapes. They have not yet run against a live cluster or a physical GPU.
+- AION never changes your systems. Approvals are recorded; there is no executor.
 
 ## What AION is
 
@@ -39,6 +58,9 @@ AION combines two observability domains and an operational control layer:
 | Review entity relationships | [`docs/ENTITY_MODEL.md`](docs/ENTITY_MODEL.md) |
 | Understand telemetry and correlation | [`docs/TELEMETRY_AND_CORRELATION.md`](docs/TELEMETRY_AND_CORRELATION.md) |
 | Review UI concepts | [`design/UX_CONCEPTS.md`](design/UX_CONCEPTS.md) |
+| Install and connect | [`docs/INSTALL.md`](docs/INSTALL.md) |
+| Run it day to day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Check sources and limits | [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) |
 | See the visual language | [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md) |
 | Use AI prompts to build the product | [`prompts/`](prompts/) |
 | Review API/event contracts | [`schemas/`](schemas/) |
@@ -46,45 +68,33 @@ AION combines two observability domains and an operational control layer:
 | Plan delivery | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
 | Prepare a public repository | [`docs/OPEN_SOURCE_RELEASE.md`](docs/OPEN_SOURCE_RELEASE.md) |
 
-## Suggested first release
+## How it is built
 
-Do not attempt to implement every infrastructure adapter and every AI operator in the first release. The recommended first milestone is a **vertical slice**:
+One codebase in TypeScript, two processes, one PostgreSQL database.
 
-- AION control plane with organizations, projects, environments and RBAC.
-- Agent SDK / OTLP ingestion for runs, model calls and tool calls.
-- OpenTelemetry Collector and Prometheus-compatible infrastructure ingestion.
-- Kubernetes plus Linux host visibility.
-- A normalized entity graph linking agent run → workload → pod/container → node → model endpoint.
-- A unified service/agent topology view.
-- Agent run detail, infrastructure resource detail and correlated incident timeline.
-- Alert rules and read-only AI investigation summaries.
-- A safe policy/approval framework, with remediation execution disabled by default.
+```text
+apps/api        HTTP API, OTLP receiver, sign-in; also serves the console
+apps/worker     inventory sync, alert rules, notifications, retention
+apps/web        console (React)
+packages/core   domain modules: identity, ingestion, runs, inventory, correlation, alerting, investigation, policy, audit
+packages/graph  time-aware dependency traversal
+adapters/       OpenTelemetry, Kubernetes, Prometheus with NVIDIA DCGM, Linux
+schemas/        JSON Schemas; tests check API output against them
+tests/          includes a simulated cluster, used only for tests and development
+```
 
-## Proposed technology direction
+Metrics stay in your Prometheus and full traces in your trace store. AION keeps run metadata, the dependency graph, incidents and the audit log.
 
-The blueprint intentionally separates product contracts from implementation choices. A reasonable initial stack is:
+## Development
 
-- Frontend: React + TypeScript, a graph visualization library, accessible component system.
-- API/control plane: Go or TypeScript; choose one primary backend language for the first release.
-- Metadata and configuration: PostgreSQL.
-- Metrics: Prometheus-compatible backend (Prometheus for small deployments; remote-write-compatible scalable backend for larger installations).
-- Logs: Loki-compatible backend or customer-provided log store.
-- Traces: Tempo-compatible backend or customer-provided OTLP trace backend.
-- High-volume event analytics: ClickHouse, introduced when query volume justifies it.
-- Telemetry gateway: OpenTelemetry Collector.
-- Event bus: start with PostgreSQL outbox / lightweight queue; add NATS or Kafka when scale requires it.
-- Deployment: Docker Compose for development; Helm for Kubernetes; optional single-node distribution later.
+Needs Node.js 22.22 or newer. No database or Docker is required.
 
-These are recommendations, not hard dependencies. See the ADRs before changing foundational choices.
-
-## Status
-
-- Product definition: blueprint
-- UX concepts: wireframe-level
-- Architecture: proposed
-- Contracts: illustrative draft schemas
-- Runtime implementation: not included
-- Production readiness: not claimed
+```sh
+npm ci
+npm run build
+npm run simulate   # http://localhost:8080 with a simulated cluster, three hours of history, no passwords
+npm run lint && npm run typecheck && npm test
+```
 
 ## Contributing
 
@@ -92,4 +102,4 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUC
 
 ## License
 
-This blueprint is distributed under Apache License 2.0. See [`LICENSE`](LICENSE). Confirm that this is the license you want for the eventual codebase before publishing additional implementation or third-party assets.
+Apache License 2.0, see [`LICENSE`](LICENSE). Third-party components are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

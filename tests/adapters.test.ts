@@ -1,3 +1,9 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { KubernetesAdapter } from '@aion/adapter-kubernetes';
 import { LinuxAdapter } from '@aion/adapter-linux';
 import { DcgmGpuAdapter, METRICS, parseSample, PrometheusClient, q } from '@aion/adapter-prometheus';
@@ -38,6 +44,21 @@ describe('Kubernetes adapter', () => {
     await adapter().collect(new Date(t0));
     expect(new Set(up.requests.map((r) => r.method))).toEqual(new Set(['GET']));
     expect(up.requests.some((r) => /secrets|configmaps|exec|log/.test(r.path))).toBe(false);
+  });
+  it('trusts a cluster by its own certificate authority, and only then', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aion-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=cluster', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'k'), '-out', join(dir, 'c')], { stdio: 'ignore' });
+    const [key, cert] = [readFileSync(join(dir, 'k'), 'utf8'), readFileSync(join(dir, 'c'), 'utf8')];
+    let auth = '';
+    const s = createServer({ key, cert }, (req, res) => { auth = req.headers.authorization ?? ''; res.statusCode = req.url!.includes('replicasets') && auth.includes('weak') ? 403 : 200; res.end('{"items":[]}'); });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    const base = { cluster: 'c', apiServer: `https://127.0.0.1:${(s.address() as AddressInfo).port}` };
+    try {
+      expect((await new KubernetesAdapter({ ...base, ca: cert, token: async () => 'tok' }).collect(new Date(t0))).entities).toHaveLength(1);
+      expect(auth).toBe('Bearer tok');
+      await expect(new KubernetesAdapter(base).collect(new Date(t0))).rejects.toThrow('certificate is not trusted');
+      await expect(new KubernetesAdapter({ ...base, ca: cert, token: async () => 'weak' }).collect(new Date(t0))).rejects.toThrow('may not list replicasets');
+    } finally { s.close(); }
   });
   it('fails loudly when the API is down', async () => {
     up.failKubernetes(true);

@@ -75,7 +75,7 @@ function RunBody({ d }: { d: RunDetail }) {
   const calls = node('model_endpoint').filter((n) => n.depth === 1);
   const services = node('mcp_server').filter((n) => n.depth === 1);
   return (
-    <div style={{ display: 'grid', gap: 26 }}>
+    <div className="stack" style={{ gap: 26 }}>
       <div className="page-head"><div className="grow">
         <h1>{d.agent_name}</h1>
         <div className="row wrap" style={{ gap: '4px 16px', marginTop: 5 }}><RunState status={d.run.status} /><span className="mono muted wrap-any">{d.run.id}</span><span className="small muted">{dateTime(d.run.started_at)}</span>{d.run.agent_version && <span className="small muted">Version {d.run.agent_version}</span>}{d.run.parent_run_id && <Link className="small" to={keep(`/runs/${encodeURIComponent(d.run.parent_run_id)}`)}>Parent run</Link>}</div>

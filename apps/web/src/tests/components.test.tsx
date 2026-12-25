@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MetricChart, PhaseBar, Plot } from '../components/chart.tsx';
 import { Waterfall } from '../components/runs.tsx';
 import { connected, layout, Strata } from '../components/strata.tsx';
+import { Modal } from '../components/ui.tsx';
 import { duration, metric, money, num, shortName } from '../lib/format.ts';
 import type { MetricSeries, TimelineItem, Topology, TopologyEdge, TopologyNode } from '../lib/types.ts';
 
@@ -68,3 +69,7 @@ it('waterfall opens a step and shows what was not reported', () => {
   expect(screen.getAllByText('Not reported').length).toBe(3);
 });
 it('shortens cluster names only', () => { expect([shortName('model_endpoint', 'qwen.serving.svc.cluster.local:8000'), shortName('model_endpoint', 'api.openai.com'), shortName('pod', 'a.svc.x')]).toEqual(['qwen', 'api.openai.com', 'a.svc.x']); });
+it('dialogs put the cursor in their first field, not on the close button', () => {
+  render(<Modal open onClose={() => undefined} title="Search"><input aria-label="Search" /></Modal>);
+  expect(document.activeElement).toBe(screen.getByLabelText('Search', { selector: 'input' }));
+});

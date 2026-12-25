@@ -39,11 +39,11 @@ function IncidentBody({ d }: { d: IncidentDetail }) {
   const names = new Map([...d.resources.map((r) => [r.id, r] as const), ...d.alerts.map((a) => [a.entity.id, a.entity] as const)]);
   const nodes = d.resources.filter((r) => r.kind !== 'agent_run');
   return (
-    <div style={{ display: 'grid', gap: 26 }}>
+    <div className="stack" style={{ gap: 26 }}>
       <div className="page-head"><div className="grow"><h1>{i.title}</h1><div className="row wrap" style={{ gap: '4px 16px', marginTop: 5 }}><SeverityMark severity={i.severity} /><IncidentStateMark state={i.state} /><span className="small muted">Incident {i.number}, started {dateTime(i.started_at)}{i.mitigated_at ? `, alerts cleared ${when(i.mitigated_at)}` : ''}{i.resolved_at ? `, resolved ${when(i.resolved_at)}` : ''}</span></div></div>
-        {can('investigations:run') && <button type="button" className={`btn ${latest ? '' : 'primary'}`} disabled={run.isPending} onClick={() => run.mutate({})}><Sparkles aria-hidden />{run.isPending ? 'Investigating' : latest ? 'Investigate again' : 'Investigate'}</button>}
+        <div className="row wrap">{can('investigations:run') && <button type="button" className={`btn ${latest ? '' : 'primary'}`} disabled={run.isPending} onClick={() => run.mutate({})}><Sparkles aria-hidden />{run.isPending ? 'Investigating' : latest ? 'Investigate again' : 'Investigate'}</button>}
         {can('incidents:write') && (i.state === 'open' || i.state === 'mitigated') && <button type="button" className="btn" disabled={move.isPending} onClick={() => move.mutate({ state: 'acknowledged' })}>Acknowledge</button>}
-        {can('incidents:write') && i.state !== 'resolved' && <button type="button" className="btn" onClick={() => setResolving(true)}>Resolve</button>}</div>
+        {can('incidents:write') && i.state !== 'resolved' && <button type="button" className="btn" onClick={() => setResolving(true)}>Resolve</button>}</div></div>
       <div className="figures">
         <div className="figure"><div className="label">Agents affected</div><div className="value">{d.agents.length}</div><div className="note truncate" title={d.agents.join(', ')}>{d.agents.join(', ') || 'None seen'}</div></div>
         <div className="figure"><div className="label">Runs that depended on it</div><div className="value">{d.runs.length}</div><div className="note">{d.runs.filter((r) => r.run.status === 'failed').length} failed, {d.runs.filter((r) => r.run.status === 'unknown').length} without an end</div></div>
@@ -111,7 +111,7 @@ function Proposal({ a, target, incidentId }: { a: ProposedAction; target: { id: 
       <div className="row wrap between"><span style={{ fontWeight: 600 }}>{def.title}</span><Risk risk={a.risk} /></div>
       <div className="row wrap"><EntityChip e={target} /></div>
       <p className="muted">{a.rationale}</p>
-      <p className="small">{denied ? a.policy.reasons.join('. ') : `Needs a decision from an ${a.policy.required_role}.`} Approval is recorded; AION does not carry the action out.</p>
+      <p className="small">{denied ? `${a.policy.reasons.join('. ')}.` : `Needs a decision from an ${a.policy.required_role}. The decision is recorded; AION does not carry the action out.`}</p>
       {can('actions:request') && !denied && <div><button type="button" className="btn" onClick={() => setOpen(true)}>Request approval</button></div>}
       <ActionForm open={open} onClose={() => setOpen(false)} def={def} target={target} incidentId={incidentId} readOnly={ctx.tenant.read_only_mode} />
     </div>
@@ -140,5 +140,5 @@ export function InvestigationPage() {
   const { id = '' } = useParams();
   const keep = useKeep();
   const q = useApi<{ investigation: Investigation; entities: Record<string, { id: string; name: string; kind: EntityKind; status: EntityStatus; run_id: string | null }> }>(`/investigations/${id}`);
-  return <div className="page"><Load q={q} height={420}>{({ investigation: v, entities }) => <div style={{ display: 'grid', gap: 24 }}><PageHead title={v.subject_type === 'incident' ? 'Incident investigation' : 'Run investigation'} actions={<Link className="btn" to={keep(v.subject_type === 'incident' ? `/incidents/${v.subject_id}` : `/runs/${encodeURIComponent(v.subject_id)}`)}>Open {v.subject_type}</Link>}><p>Covers {dateTime(v.window.from)} to {dateTime(v.window.to)}.</p></PageHead><InvestigationView v={v} entities={new Map(Object.entries(entities))} {...(v.subject_type === 'incident' ? { incidentId: v.subject_id } : {})} /></div>}</Load></div>;
+  return <div className="page"><Load q={q} height={420}>{({ investigation: v, entities }) => <div className="stack" style={{ gap: 24 }}><PageHead title={v.subject_type === 'incident' ? 'Incident investigation' : 'Run investigation'} actions={<Link className="btn" to={keep(v.subject_type === 'incident' ? `/incidents/${v.subject_id}` : `/runs/${encodeURIComponent(v.subject_id)}`)}>Open {v.subject_type}</Link>}><p>Covers {dateTime(v.window.from)} to {dateTime(v.window.to)}.</p></PageHead><InvestigationView v={v} entities={new Map(Object.entries(entities))} {...(v.subject_type === 'incident' ? { incidentId: v.subject_id } : {})} /></div>}</Load></div>;
 }
