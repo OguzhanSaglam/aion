@@ -33,6 +33,8 @@ export async function buildServer(o: { db: Db; config: Config; runtime: Runtime;
     }
     if (e.validation || (e.statusCode && e.statusCode >= 400 && e.statusCode < 500)) return reply.code(e.statusCode ?? 400).send({ error: { code: 'bad_request', message: e.message } });
     req.log.error({ err: e }, 'request failed');
+    // Lock timeouts, deadlocks and a restarting database pass. 503 makes OTLP senders keep the batch and retry.
+    if (['57014', '40P01', '40001', '53300', '57P01', '57P03', 'ECONNREFUSED', 'ECONNRESET'].includes((err as { code?: string }).code ?? '')) return reply.code(503).header('retry-after', '5').send({ error: { code: 'busy', message: 'The server is busy. Try again in a moment.' } });
     return reply.code(500).send({ error: { code: 'internal', message: 'Something went wrong on the server. The details are in its log.' } });
   });
 
@@ -45,8 +47,8 @@ export async function buildServer(o: { db: Db; config: Config; runtime: Runtime;
   await app.register(apiRoutes, { prefix: '/api/v1', db, auth, runtime, box, publicUrl: config.publicUrl, authMode: config.authMode });
 
   if (config.webDir && existsSync(config.webDir)) {
-    await app.register(fastifyStatic, { root: config.webDir, wildcard: false, setHeaders: (res, path) => { res.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
-    app.setNotFoundHandler((req, reply) => (req.method === 'GET' && !/^\/(api|auth|v1)\//.test(req.url) ? reply.sendFile('index.html') : reply.code(404).send({ error: { code: 'not_found', message: 'Not found' } })));
+    await app.register(fastifyStatic, { root: config.webDir, setHeaders: (res, path) => { res.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
+    app.setNotFoundHandler((req, reply) => (req.method === 'GET' && !/^\/(api|auth|v1|assets)\//.test(req.url) ? reply.sendFile('index.html') : reply.code(404).send({ error: { code: 'not_found', message: 'Not found' } })));
   } else app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Not found' } }));
   return app;
 }

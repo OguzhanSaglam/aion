@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aion-agent-sdk"
+version = "0.1.0"
+description = "Reports AI agent runs to AION over OpenTelemetry"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = ["opentelemetry-sdk>=1.25", "opentelemetry-exporter-otlp-proto-http>=1.25"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aion"]

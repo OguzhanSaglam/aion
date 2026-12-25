@@ -1,4 +1,4 @@
-import type { AdapterManifest, MetricPoint, MetricsBackend } from '@aion/contracts';
+import { type AdapterManifest, type MetricPoint, type MetricsBackend, networkReason } from '@aion/contracts';
 
 export const manifest: AdapterManifest = {
   type: 'prometheus',
@@ -61,11 +61,11 @@ export class PrometheusClient implements MetricsBackend {
         });
         if (res.status >= 500 && attempt === 0) continue;
         const body = (await res.json().catch(() => null)) as { status?: string; error?: string; data?: { result?: ApiSeries[] } } | null;
-        if (!res.ok || body?.status !== 'success') throw new PrometheusError(`Metrics backend returned ${res.status}${body?.error ? `: ${body.error.slice(0, 200)}` : ''}`);
+        if (!res.ok || body?.status !== 'success') throw new PrometheusError(`The metrics server answered ${res.status}${body?.error ? `: ${body.error.slice(0, 200)}` : ''}`);
         return body.data?.result ?? [];
       } catch (e) {
         if (e instanceof PrometheusError) throw e;
-        if (attempt > 0) throw new PrometheusError(`Metrics backend unreachable (${(e as Error).name})`);
+        if (attempt > 0) throw new PrometheusError(`The metrics server cannot be reached: ${networkReason(e)}`);
       }
     }
   }

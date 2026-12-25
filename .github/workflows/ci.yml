@@ -1,0 +1,42 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Tests on in-process PostgreSQL
+        run: npm test
+      - name: Server tests on a PostgreSQL server
+        run: npx vitest run --project server
+        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/postgres" }
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Python SDK
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ./packages/sdk-python pytest && /tmp/venv/bin/pytest -q packages/sdk-python/tests
+  image:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t aion:ci .
+      - name: The image starts, migrates and becomes ready
+        run: |
+          cd deploy/docker-compose
+          AION_VERSION=ci ./install.sh localhost
+          curl -fsSk https://localhost/readyz
+          ./backup.sh

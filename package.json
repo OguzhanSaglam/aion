@@ -24,12 +24,11 @@
     "start:worker": "node apps/worker/src/main.ts",
     "migrate": "node apps/api/src/migrate.ts",
     "admin": "node apps/api/src/admin.ts",
-    "build:web": "npm run build -w @aion/web",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
     "lint": "biome check .",
-    "format": "biome check --write .",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "build": "npm run build -w @aion/web && node scripts/build-sdk.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

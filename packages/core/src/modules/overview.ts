@@ -65,7 +65,7 @@ export async function topology(tx: TenantTx, w: Window, projects: ProjectScope):
        count(DISTINCT CASE WHEN a.kind = 'agent_run' THEN a.id END)::int AS runs, count(DISTINCT CASE WHEN a.kind = 'agent_run' AND a.source_status = 'failed' THEN a.id END)::int AS failed
      FROM relationships r JOIN entities a ON a.id = r.from_entity_id JOIN entities b ON b.id = r.to_entity_id
      WHERE r.tenant_id = $1 AND r.valid_from <= $3 AND (r.valid_to IS NULL OR r.valid_to >= $2) AND ${scope('a')} AND ${scope('b')}
-       AND r.relationship_type IN ('RUNS_AS','SCHEDULED_ON','CALLS','SERVED_BY','USES_DEVICE','CONNECTS_TO','DEPLOYED_AS') AND b.kind <> 'agent_run'
+       AND (r.relationship_type IN ('RUNS_AS','SCHEDULED_ON','CALLS','SERVED_BY','USES_DEVICE','CONNECTS_TO','DEPLOYED_AS') OR (r.relationship_type = 'CONTAINS' AND a.kind = 'node')) AND b.kind <> 'agent_run'
      GROUP BY 1, 2, 3 ORDER BY n DESC LIMIT ${LIMIT + 1}`, [tx.tenantId, iso(w.from), iso(w.to), projects]);
   const truncated = rows.length > LIMIT;
   const kinds = new Map((await tx.query(`SELECT id, kind FROM entities WHERE tenant_id = $1 AND kind = 'workload'`, [tx.tenantId])).map((r) => [r.id, r.kind]));

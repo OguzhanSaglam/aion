@@ -1,0 +1,62 @@
+name: aion
+
+x-aion: &aion
+  image: aion:${AION_VERSION:-local}
+  build: ../..
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment: &env
+    AION_DATABASE_URL: postgres://aion:${POSTGRES_PASSWORD:?run ./install.sh first}@postgres:5432/aion
+    AION_SECRET_KEY: ${AION_SECRET_KEY:?run ./install.sh first}
+    AION_PUBLIC_URL: ${AION_PUBLIC_URL:?run ./install.sh first}
+    AION_ALLOW_HTTP: ${AION_ALLOW_HTTP:-false}
+    AION_AUTH_MODE: ${AION_AUTH_MODE:-local}
+    AION_OIDC_ISSUER: ${AION_OIDC_ISSUER:-}
+    AION_OIDC_CLIENT_ID: ${AION_OIDC_CLIENT_ID:-}
+    AION_OIDC_CLIENT_SECRET: ${AION_OIDC_CLIENT_SECRET:-}
+  depends_on:
+    postgres: { condition: service_healthy }
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: aion, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run ./install.sh first}", POSTGRES_DB: aion }
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U aion -d aion"], interval: 5s, timeout: 3s, retries: 20 }
+    logging: *logging
+
+  api:
+    <<: *aion
+    environment:
+      <<: *env
+      AION_MIGRATE_ON_START: "true"
+      AION_SETUP_TOKEN: ${AION_SETUP_TOKEN:-}
+      # Only Caddy can reach this container, over the private Compose network.
+      AION_TRUST_PROXY: uniquelocal
+
+  worker:
+    <<: *aion
+    command: ["node", "apps/worker/src/main.ts"]
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_healthy }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { AION_SITE: "${AION_SITE:?run ./install.sh first}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: { api: { condition: service_healthy } }
+    logging: *logging
+
+volumes:
+  postgres:
+  caddy:

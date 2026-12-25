@@ -327,7 +327,7 @@ export async function listRuns(tx: TenantTx, f: RunFilter): Promise<{ items: Run
   return { items: page.map(listItem), total: Number(count!.n), next_cursor: rows.length > f.limit && last ? Buffer.from(JSON.stringify({ t: last.started_at.toISOString(), id: last.id })).toString('base64url') : null };
 }
 
-const NOISE = /^aion\.|^gen_ai\.(usage|request\.model|provider|operation|system)/;
+const NOISE = /^aion\.(?!step\.name)|^gen_ai\.(usage|request\.model|provider|operation|system)/;
 const toTimelineItem = (r: SpanRow): TimelineItem => ({
   span_id: r.span_id, parent_span_id: r.parent_span_id, trace_id: r.trace_id, run_id: r.run_id, name: r.name, category: r.normalized.category,
   started_at: iso(r.started_at), ended_at: iso(r.ended_at), duration_ms: +r.ended_at - +r.started_at, status: r.status,

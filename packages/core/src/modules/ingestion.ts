@@ -2,6 +2,7 @@ import { type Decoded, normalizeSpan, type OtlpLog, type OtlpSpan, redactAttribu
 import type { Db, TenantTx } from '../db.ts';
 import { iso, sha256 } from '../util.ts';
 import type { IngestScope } from './identity.ts';
+import { lockGraph } from './inventory.ts';
 import { projectTraces } from './runs.ts';
 
 export const LIMITS = { maxBodyBytes: 4 * 1024 * 1024, maxItemsPerRequest: 5000, maxFutureMs: 5 * 60_000 };
@@ -69,6 +70,7 @@ export async function ingestTraces(db: Db, scope: IngestScope, batch: Decoded<Ot
       });
     }
     if (rows.size) {
+      await lockGraph(tx);
       const list = [...rows.values()].map((r) => ({ ...r, cat: (r.norm as { category: string }).category }));
       await tx.query(
         `INSERT INTO spans AS sp (tenant_id, trace_id, span_id, parent_span_id, project_id, environment_id, name, category, started_at, ended_at, status, status_message, normalized, attributes, resource)

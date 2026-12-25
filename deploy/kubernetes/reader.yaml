@@ -1,0 +1,37 @@
+# Lets AION list what it needs in a cluster, and nothing else. No secrets, no config maps, no writes.
+#   kubectl apply -f reader.yaml
+#   kubectl -n aion-reader get secret aion-reader-token -o jsonpath='{.data.token}'  | base64 -d
+#   kubectl -n aion-reader get secret aion-reader-token -o jsonpath='{.data.ca\.crt}' | base64 -d
+apiVersion: v1
+kind: Namespace
+metadata: { name: aion-reader }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: aion-reader, namespace: aion-reader }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: aion-reader-token
+  namespace: aion-reader
+  annotations: { kubernetes.io/service-account.name: aion-reader }
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: aion-reader }
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, services]
+    verbs: [list]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: aion-reader }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aion-reader }
+subjects:
+  - { kind: ServiceAccount, name: aion-reader, namespace: aion-reader }

@@ -271,7 +271,7 @@ export async function investigate(db: Db, access: Access, o: { type: 'incident' 
   limitations.push('Hypotheses are ranked by fixed rules over correlated signals. Correlation does not prove cause.');
 
   const facts = [
-    ...(runsRef ? [runsRef] : []), ...subject.alerts.map((a) => alertRef.get(a.id)!), ...signals.filter((s) => s.rising).sort((a, b) => a.at - b.at).map((s) => s.evidence),
+    ...(runsRef ? [runsRef] : []), ...subject.alerts.filter((a) => !signals.some((s) => s.rising && s.entity.id === a.entity.id && s.key === a.evidence.metric)).map((a) => alertRef.get(a.id)!), ...signals.filter((s) => s.rising).sort((a, b) => a.at - b.at).map((s) => s.evidence),
     ...shifts.filter((s) => s.slow || s.errors).map((s) => s.evidence), ...changeRefs.map((c) => c.ref), ...logRefs.slice(0, 1),
   ];
   const calmNodes = flat(['cpu', 'memory']).filter((s) => s.entity.kind === 'node').slice(0, 2).map((s) => s.evidence);

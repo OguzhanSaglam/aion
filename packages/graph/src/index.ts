@@ -96,6 +96,8 @@ export async function traverse(o: TraversalOptions): Promise<TraversalResult> {
       for (const { edge, next } of byAnchor.get(f.entity_id) ?? []) {
         const interval = intersect(f.interval, edgeInterval(edge));
         if (!interval) continue;
+        // Kept even when the path adds nothing new, so callers can draw every valid link between the results.
+        if (!probing) usedEdges.set(edge.id, edge);
         const known = seen.get(next);
         // A path adds nothing if we already reached the entity for a wider time span as confidently.
         const confidence = Math.min(f.confidence, edge.confidence);
@@ -107,7 +109,6 @@ export async function traverse(o: TraversalOptions): Promise<TraversalResult> {
           path: [...f.path, edge.id], via: [...f.via, edge.relationship_type],
           candidate: f.candidate || edge.attributes.candidate === true,
         };
-        usedEdges.set(edge.id, edge);
         if (known) known.push(reached); else seen.set(next, [reached]);
         nextFrontier.push(reached);
       }
@@ -128,5 +129,6 @@ export async function traverse(o: TraversalOptions): Promise<TraversalResult> {
     });
   }
   reached.sort((a, b) => a.depth - b.depth || a.entity_id.localeCompare(b.entity_id));
-  return { reached, edges: [...usedEdges.values()], truncated };
+  const edges = [...usedEdges.values()].filter((e) => seen.has(e.from_entity_id) && seen.has(e.to_entity_id));
+  return { reached, edges, truncated };
 }

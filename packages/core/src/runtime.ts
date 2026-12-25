@@ -7,7 +7,7 @@ import type { InventoryAdapter, MetricsBackend } from '@aion/contracts';
 import type { Db } from './db.ts';
 import { evaluateAlerts } from './modules/alerting.ts';
 import type { Narrator } from './modules/investigation.ts';
-import { applySnapshot, markStale } from './modules/inventory.ts';
+import { applySnapshot, lockGraph, markStale } from './modules/inventory.ts';
 import { type ConnectionConfig, loadConnections, type StoredConnection } from './modules/connections.ts';
 import { createNarrator } from './modules/narrator.ts';
 import { markQuietRuns, retryPlacement } from './modules/runs.ts';
@@ -22,7 +22,7 @@ export interface TenantRuntime { metrics: MetricsBackend | null; adapters: Adapt
 interface FileConfig {
   tenants?: Record<string, {
     prometheus?: { url: string; bearer_token_file?: string; org_id?: string };
-    kubernetes?: { cluster: string; api_server: string; token_file?: string; cluster_domain?: string }[];
+    kubernetes?: { cluster: string; api_server: string; token_file?: string; ca_file?: string; cluster_domain?: string }[];
     linux?: { cluster?: string } | false;
     nvidia_gpu?: { cluster: string } | false;
     investigator?: { base_url: string; model: string; api_key_env?: string };
@@ -59,7 +59,7 @@ export class Runtime {
       const adapters: AdapterInstance[] = [];
       let metrics: MetricsBackend | null = null;
       if (c.prometheus) metrics = new PrometheusClient({ url: c.prometheus.url, ...(c.prometheus.org_id ? { orgId: c.prometheus.org_id } : {}), ...(c.prometheus.bearer_token_file ? { bearerToken: readFileSync(c.prometheus.bearer_token_file, 'utf8').trim() } : {}) });
-      for (const k of c.kubernetes ?? []) adapters.push(kubernetes({ cluster: k.cluster, url: k.api_server, ...(k.cluster_domain ? { cluster_domain: k.cluster_domain } : {}) }, read(k.token_file)));
+      for (const k of c.kubernetes ?? []) adapters.push(kubernetes({ cluster: k.cluster, url: k.api_server, ...(k.cluster_domain ? { cluster_domain: k.cluster_domain } : {}), ...(k.ca_file ? { ca: readFileSync(k.ca_file, 'utf8') } : {}) }, read(k.token_file)));
       if (metrics && c.linux) adapters.push(linux(metrics, c.linux.cluster));
       if (metrics && c.nvidia_gpu) adapters.push(gpu(metrics, c.nvidia_gpu.cluster));
       const key = c.investigator?.api_key_env ? process.env[c.investigator.api_key_env] : undefined;
@@ -69,7 +69,7 @@ export class Runtime {
   }
 }
 
-const kubernetes = (c: ConnectionConfig, token: (() => Promise<string>) | undefined): AdapterInstance => ({ id: `kubernetes:${c.cluster}`, simulated: false, adapter: new KubernetesAdapter({ cluster: c.cluster!, apiServer: c.url, ...(c.cluster_domain ? { clusterDomain: c.cluster_domain } : {}), ...(token ? { token } : {}) }) });
+const kubernetes = (c: ConnectionConfig, token: (() => Promise<string>) | undefined): AdapterInstance => ({ id: `kubernetes:${c.cluster}`, simulated: false, adapter: new KubernetesAdapter({ cluster: c.cluster!, apiServer: c.url, ...(c.cluster_domain ? { clusterDomain: c.cluster_domain } : {}), ...(c.ca ? { ca: c.ca } : {}), ...(token ? { token } : {}) }) });
 const linux = (m: MetricsBackend, cluster: string | undefined): AdapterInstance => ({ id: 'linux', simulated: false, adapter: new LinuxAdapter(m, cluster ? { cluster } : {}) });
 const gpu = (m: MetricsBackend, cluster: string): AdapterInstance => ({ id: 'nvidia-dcgm', simulated: false, adapter: new DcgmGpuAdapter(m, { cluster }) });
 
@@ -93,7 +93,7 @@ export async function syncAdapter(db: Db, tenantId: string, a: AdapterInstance, 
     [tenantId, a.id, a.adapter.manifest.type, a.simulated, iso(now), ok ? iso(now) : null, error, Math.round(performance.now() - t0), r?.entities ?? null, r?.edges ?? null, r?.unresolved ?? null]));
   try {
     const snap = await a.adapter.collect(now);
-    const r = await db.tenant(tenantId, (tx) => applySnapshot(tx, a.id, snap));
+    const r = await db.tenant(tenantId, async (tx) => { await lockGraph(tx); return applySnapshot(tx, a.id, snap); });
     await save(true, null, r);
     return true;
   } catch (e) {
@@ -121,6 +121,7 @@ export async function tick(db: Db, tenantId: string, rt: TenantRuntime, state: T
     synced = (await syncAdapter(db, tenantId, a, now)) || synced;
   }
   await db.tenant(tenantId, async (tx) => {
+    await lockGraph(tx);
     if (synced) await retryPlacement(tx, now);
     await markStale(tx, now);
     await markQuietRuns(tx, now);

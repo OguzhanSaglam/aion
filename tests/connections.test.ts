@@ -48,7 +48,7 @@ describe('connections saved in the console', () => {
     const api = await server(db);
     const admin = await api.login('admin');
     const bad = (await admin('PUT', '/api/v1/connections', { body: { type: 'kubernetes', config: { url: 'http://127.0.0.1:1', cluster: 'broken' } } })).json();
-    expect(bad).toMatchObject({ ok: false, error: expect.stringContaining('unreachable') });
+    expect(bad).toMatchObject({ ok: false, error: 'The Kubernetes API cannot be reached: the connection was refused' });
     expect((await admin('DELETE', '/api/v1/connections/kubernetes:broken')).statusCode).toBe(200);
     await api.app.close();
   });

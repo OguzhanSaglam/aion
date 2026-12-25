@@ -23,7 +23,7 @@ export async function checkTarget(raw: string): Promise<string> {
   return url.toString().replace(/\/$/, '');
 }
 
-export interface ConnectionConfig { url: string; cluster?: string; org_id?: string; linux?: boolean; nvidia_gpu?: boolean; cluster_domain?: string }
+export interface ConnectionConfig { url: string; cluster?: string; org_id?: string; linux?: boolean; nvidia_gpu?: boolean; cluster_domain?: string; ca?: string }
 export interface StoredConnection { id: string; type: 'prometheus' | 'kubernetes'; config: ConnectionConfig; token: string | null; /** Set when the stored token cannot be used. */ problem?: string }
 const context = (tenant: string, id: string) => `connection:${tenant}:${id}`;
 const NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/i;
@@ -43,8 +43,9 @@ export async function saveConnection(db: Db, access: Access, box: SecretBox, i: 
   if (i.config.cluster && !NAME.test(i.config.cluster)) throw badRequest('Use letters, digits, dots and dashes for the cluster name');
   if (i.type === 'kubernetes' && !i.config.cluster) throw badRequest('Name the cluster');
   if ((i.config.nvidia_gpu || i.config.linux) && !i.config.cluster) throw badRequest('Name the cluster whose nodes these hosts and GPUs belong to');
+  if (i.config.ca && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(i.config.ca)) throw badRequest('Paste the certificate in PEM format, including the BEGIN and END lines');
   const id = i.type === 'prometheus' ? 'prometheus' : `kubernetes:${i.config.cluster}`;
-  const config: ConnectionConfig = { url, ...(i.config.cluster ? { cluster: i.config.cluster } : {}), ...(i.type === 'prometheus' ? { linux: i.config.linux ?? false, nvidia_gpu: i.config.nvidia_gpu ?? false, ...(i.config.org_id ? { org_id: i.config.org_id } : {}) } : { ...(i.config.cluster_domain ? { cluster_domain: i.config.cluster_domain } : {}) }) };
+  const config: ConnectionConfig = { url, ...(i.config.cluster ? { cluster: i.config.cluster } : {}), ...(i.type === 'prometheus' ? { linux: i.config.linux ?? false, nvidia_gpu: i.config.nvidia_gpu ?? false, ...(i.config.org_id ? { org_id: i.config.org_id } : {}) } : { ...(i.config.cluster_domain ? { cluster_domain: i.config.cluster_domain } : {}), ...(i.config.ca ? { ca: i.config.ca } : {}) }) };
   const token = i.token?.trim();
   await db.tenant(access.tenantId, async (tx) => {
     const [old] = await tx.query('SELECT config FROM connections WHERE tenant_id = $1 AND id = $2', [tx.tenantId, id]);

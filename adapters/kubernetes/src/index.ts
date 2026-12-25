@@ -1,5 +1,7 @@
-import type {
-  AdapterManifest, ChangeObservation, EdgeObservation, EntityKey, EntityObservation, EntityStatus, InventoryAdapter, InventorySnapshot, ServiceTarget,
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import {
+  type AdapterManifest, type ChangeObservation, type EdgeObservation, type EntityKey, type EntityObservation, type EntityStatus, type InventoryAdapter, type InventorySnapshot, networkReason, type ServiceTarget,
 } from '@aion/contracts';
 
 export const manifest: AdapterManifest = {
@@ -26,6 +28,8 @@ export interface KubernetesConfig {
   /** Called on every request, because projected service account tokens rotate. */
   token?: () => Promise<string>;
   clusterDomain?: string;
+  /** PEM certificate of the cluster's own authority. Nearly every API server is signed by one. */
+  ca?: string;
   intervalSeconds?: number;
   timeoutMs?: number;
 }
@@ -39,6 +43,20 @@ interface ContainerStatus { name: string; restartCount?: number; ready?: boolean
 interface K8sPod { metadata: Meta & { deletionTimestamp?: string }; spec?: { nodeName?: string; containers?: { name: string; image?: string }[] }; status?: { phase?: string; reason?: string; startTime?: string; conditions?: Condition[]; containerStatuses?: ContainerStatus[] } }
 interface K8sReplicaSet { metadata: Meta; spec?: { template?: { spec?: { containers?: { image?: string }[] } } } }
 interface K8sService { metadata: Meta; spec?: { selector?: Record<string, string>; ports?: { port: number }[]; type?: string } }
+
+/** Plain GET without redirects. Uses node:https because fetch cannot take a private certificate authority. */
+function get(url: string, headers: Record<string, string>, timeoutMs: number, ca?: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = (url.startsWith('https:') ? httpsRequest : httpRequest)(url, { method: 'GET', headers, signal: AbortSignal.timeout(timeoutMs), ...(ca ? { ca } : {}) }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', reject);
+    });
+    req.on('error', (e) => reject((e as { cause?: Error }).cause?.name === 'TimeoutError' ? (e as { cause?: Error }).cause : e));
+    req.end();
+  });
+}
 
 const evidence = (kind: string, m: Meta) => `k8s:${kind}/${m.namespace ? `${m.namespace}/` : ''}${m.name}@${m.uid}`;
 
@@ -82,17 +100,14 @@ export class KubernetesAdapter implements InventoryAdapter {
     do {
       const url = `${this.#c.apiServer.replace(/\/$/, '')}${path}?limit=500${cont ? `&continue=${encodeURIComponent(cont)}` : ''}`;
       const token = await this.#c.token?.();
-      let res: Response;
-      try {
-        res = await fetch(url, {
-          headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-          redirect: 'error', signal: AbortSignal.timeout(this.#c.timeoutMs ?? 15_000),
-        });
-      } catch (e) {
-        throw new KubernetesError(`Kubernetes API unreachable (${(e as Error).name})`);
-      }
-      if (!res.ok) throw new KubernetesError(`Kubernetes API returned ${res.status} for ${path}`);
-      const body = (await res.json()) as { items?: T[]; metadata?: { continue?: string } };
+      let res: Awaited<ReturnType<typeof get>>;
+      try { res = await get(url, { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, this.#c.timeoutMs ?? 15_000, this.#c.ca); }
+      catch (e) { throw new KubernetesError(`The Kubernetes API cannot be reached: ${networkReason(e)}`); }
+      if (res.status === 401) throw new KubernetesError('The Kubernetes API refused the token (401)');
+      if (res.status === 403) throw new KubernetesError(`The token may not list ${path.split('/').at(-1)} (403)`);
+      if (res.status !== 200) throw new KubernetesError(`The Kubernetes API answered ${res.status} for ${path}`);
+      let body: { items?: T[]; metadata?: { continue?: string } };
+      try { body = JSON.parse(res.body) as typeof body; } catch { throw new KubernetesError('This address does not answer like a Kubernetes API'); }
       items.push(...(body.items ?? []));
       cont = body.metadata?.continue ?? '';
     } while (cont);

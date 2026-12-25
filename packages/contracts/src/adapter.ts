@@ -93,3 +93,15 @@ export interface MetricsBackend {
   queryRange(query: string, from: Date, to: Date, stepSeconds: number): Promise<{ labels: Record<string, string>; points: MetricPoint[] }[]>;
   queryInstant(query: string, at: Date): Promise<{ labels: Record<string, string>; value: number; at: number }[]>;
 }
+
+/** Turns a failed connection into words an operator can act on. */
+export function networkReason(e: unknown): string {
+  const err = e as { name?: string; code?: string; cause?: { code?: string; message?: string } };
+  const code = err.code ?? err.cause?.code ?? '';
+  if (err.name === 'TimeoutError' || code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT') return 'it did not answer in time';
+  if (code === 'ECONNREFUSED') return 'the connection was refused';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'its name could not be resolved';
+  if (code === 'ECONNRESET' || code === 'EPIPE') return 'it closed the connection';
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ISSUER/.test(code)) return 'its certificate is not trusted';
+  return code || err.name || 'unknown error';
+}

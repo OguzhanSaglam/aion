@@ -1,0 +1,6 @@
+{$AION_SITE} {
+	encode gzip
+	reverse_proxy api:8080 {
+		flush_interval -1
+	}
+}

@@ -15,14 +15,14 @@ export interface GraphNode extends Entity {
 }
 export interface GraphResult { nodes: GraphNode[]; edges: Relationship[]; truncated: boolean }
 
-const EDGE_LIMIT = 5000;
+const EDGE_LIMIT = 10_000;
 
 export async function walk(tx: TenantTx, start: string, w: Window, direction: Direction, projects: ProjectScope, o: { maxDepth?: number; maxEntities?: number } = {}): Promise<{ reached: ReachedPath[]; edges: Relationship[]; truncated: boolean }> {
   let capped = false;
   const r = await traverse({
     start, direction, window: { from: +w.from, to: +w.to }, ...o,
     loadEdges: async (ids, win) => {
-      const edges = await loadEdges(tx, ids, win, projects, EDGE_LIMIT);
+      const edges = await loadEdges(tx, ids, win, projects, EDGE_LIMIT, direction);
       if (edges.length >= EDGE_LIMIT) capped = true;
       return edges;
     },

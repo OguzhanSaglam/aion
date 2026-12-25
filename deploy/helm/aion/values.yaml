@@ -1,0 +1,33 @@
+image:
+  # Build from the Dockerfile in this repository and push it to your registry.
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Address people open. Must be https.
+publicUrl: ""
+
+# A secret you create, with the keys AION_DATABASE_URL, AION_SECRET_KEY and AION_SETUP_TOKEN,
+# and AION_OIDC_CLIENT_SECRET when auth.mode is oidc.
+existingSecret: aion
+
+auth:
+  mode: local
+  oidc: { issuer: "", clientId: "" }
+
+api:
+  replicas: 2
+  resources: { requests: { cpu: 250m, memory: 384Mi }, limits: { memory: 1Gi } }
+worker:
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+
+# Address range of your ingress controller's pods, so sign-in limits apply per visitor.
+trustProxy: ""
+
+ingress:
+  enabled: true
+  className: ""
+  host: ""
+  tlsSecret: ""
+  annotations: {}

@@ -16,6 +16,12 @@ export const toRelationship = (r: Row): Relationship => ({
 });
 
 /**
+ * One writer per tenant for entities, runs and links. Batches of one trace often arrive at the same time
+ * over several connections; without this, each would rebuild the run without the other's spans.
+ */
+export const lockGraph = (tx: TenantTx) => tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`graph:${tx.tenantId}`]);
+
+/**
  * `authoritative` sources (an orchestrator API) may set status. Traces mention a pod without knowing
  * its health, so they create it as unknown and never overwrite what the orchestrator said.
  */
@@ -214,13 +220,15 @@ export async function listEntities(tx: TenantTx, o: { kinds?: string[]; status?:
   return { items: rows.map(toEntity), total: Number(rows[0]?.total ?? 0) };
 }
 
-export async function loadEdges(tx: TenantTx, ids: string[], w: { from: number; to: number }, projects: ProjectScope, limit = 5000): Promise<Relationship[]> {
+export async function loadEdges(tx: TenantTx, ids: string[], w: { from: number; to: number }, projects: ProjectScope, limit = 5000, direction?: 'dependencies' | 'dependents'): Promise<Relationship[]> {
   const to = Number.isFinite(w.to) ? w.to : Date.now() + 86_400_000;
+  // A traversal only needs edges that lead onward. Containment points the other way (see @aion/graph).
+  const [out, back] = direction === 'dependencies' ? ["AND relationship_type <> 'CONTAINS'", "AND relationship_type = 'CONTAINS'"] : direction === 'dependents' ? ["AND relationship_type = 'CONTAINS'", "AND relationship_type <> 'CONTAINS'"] : ['', ''];
   // Two index scans instead of one OR; both ends must be visible to the caller.
   const rows = await tx.query(
     `SELECT DISTINCT r.* FROM (
-       SELECT * FROM relationships WHERE tenant_id = $1 AND from_entity_id = ANY($2) AND valid_from <= $4 AND (valid_to IS NULL OR valid_to >= $3)
-       UNION SELECT * FROM relationships WHERE tenant_id = $1 AND to_entity_id = ANY($2) AND valid_from <= $4 AND (valid_to IS NULL OR valid_to >= $3)
+       SELECT * FROM relationships WHERE tenant_id = $1 AND from_entity_id = ANY($2) AND valid_from <= $4 AND (valid_to IS NULL OR valid_to >= $3) ${out}
+       UNION SELECT * FROM relationships WHERE tenant_id = $1 AND to_entity_id = ANY($2) AND valid_from <= $4 AND (valid_to IS NULL OR valid_to >= $3) ${back}
      ) r JOIN entities a ON a.id = r.from_entity_id JOIN entities b ON b.id = r.to_entity_id
      WHERE ${visible('a', '$5')} AND ${visible('b', '$5')} ORDER BY r.valid_from DESC LIMIT $6`,
     [tx.tenantId, ids, iso(w.from), iso(to), projects, limit]);

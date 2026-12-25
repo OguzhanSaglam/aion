@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/__pycache__
+deploy
+docs
+design
+prompts
+adr
+*.log
+.env*
