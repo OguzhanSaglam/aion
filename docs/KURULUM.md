@@ -26,6 +26,9 @@ cd deploy/docker-compose
 - **Kubernetes ve Prometheus:** Settings, Connections. Küme için salt okunur hesap: `deploy/kubernetes/reader.yaml`.
 - **Bildirim:** Settings, Notifications. Slack veya webhook.
 - **Ekip:** Settings, Members. AION e-posta göndermez; davet bağlantısını siz iletirsiniz.
+- **Alarm kuralları:** Settings, Alert rules. Hazır kuralların yanına kendi kuralınızı ekleyebilirsiniz.
+- **Parolasını unutan üye:** Settings, Members, Reset password. Çıkan bağlantıyı üyeye siz iletirsiniz.
+- **Koyu tema:** Sağ üstteki hesap menüsü, Appearance.
 - **Yedek:** `./backup.sh`. Her gün çalışması için cron'a ekleyin:
   `15 3 * * * /opt/aion/deploy/docker-compose/backup.sh`
 

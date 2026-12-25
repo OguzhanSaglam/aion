@@ -10,7 +10,7 @@ export const manifest: AdapterManifest = {
   version: '0.1.0',
   mode: 'poll',
   read_only: true,
-  supported: 'Clusters that serve core/v1 and apps/v1. Tested against recorded API shapes, not yet against a live cluster.',
+  supported: 'Clusters that serve core/v1 and apps/v1. Tested against Kubernetes 1.38.',
   required_permissions: ['list on nodes, namespaces, pods and services', 'list on apps/replicasets'],
   data_collected: ['Node, namespace, workload and pod inventory', 'Pod to node placement', 'Rollouts, container restarts and node readiness changes'],
   default_interval_seconds: 30,

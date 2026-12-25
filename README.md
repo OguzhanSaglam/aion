@@ -24,7 +24,7 @@ The script creates the secrets, starts AION with TLS and prints a setup token. O
 Alpha, 0.1.0. What is known to work, and what has not been tried, is listed in [Verification](docs/VERIFICATION.md). In short:
 
 - The application, its database rules and both SDKs are tested end to end on PostgreSQL 16.
-- The Kubernetes, Prometheus and DCGM adapters are tested against recorded API shapes. They have not yet run against a live cluster or a physical GPU.
+- The Kubernetes and Prometheus adapters ran against a real Kubernetes 1.38 control plane, Prometheus 2.45 and node_exporter. GPU and vLLM metrics came from a test exporter with their documented names, not from a physical GPU or a real vLLM server.
 - AION never changes your systems. Approvals are recorded; there is no executor.
 
 ## What AION is

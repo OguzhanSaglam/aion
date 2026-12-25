@@ -1,4 +1,4 @@
-# AION Design System — Concept v0.1
+# AION Design System — v0.2
 
 ## Brand character
 
@@ -6,36 +6,43 @@
 - Avoid sci-fi neon overload and generic chatbot styling.
 - AION should look like an operations platform, not a conversational AI toy.
 
-## Color direction
+## Direction
 
-| Token | Suggested value | Usage |
-|---|---|---|
-| `canvas` | `#0B1020` | Dark application background |
-| `surface-1` | `#111A2E` | Primary panels |
-| `surface-2` | `#18243B` | Elevated panels |
-| `border` | `#263650` | Dividers and outlines |
-| `text-primary` | `#E8EEF8` | Main text |
-| `text-muted` | `#94A3B8` | Secondary text |
-| `accent` | `#55B8C8` | Primary interactive accent |
-| `info` | `#60A5FA` | Informational state |
-| `success` | `#34D399` | Healthy |
-| `warning` | `#FBBF24` | Degraded / warning |
-| `critical` | `#FB7185` | Critical / error |
+The console reads like a section drawing on white paper. Structure comes from hairlines, alignment and type. There are no cards, no gradients and no shadows except under things that float. Icons appear only where a word does not fit.
 
-Use semantic tokens in components. Validate contrast ratios before shipping. A light theme may be added after the dark operations theme is coherent.
+- **Copper is the product.** The masthead, the agents in the drawing, primary buttons and links. It never signals a state.
+- **Healthy is quiet.** A healthy resource has a small gray dot. Color appears when something needs attention.
+- **One memorable element.** The section drawing: agents on top, the services they call, and the machines that carry both. A line's stroke says how the link is known: solid for reported, dashed for derived, dotted for a candidate.
+
+## Color
+
+Components use roles from `apps/web/src/styles.css`, never raw values. Every pair is checked for WCAG AA in both themes.
+
+| Role | Light | Dark | Usage |
+|---|---|---|---|
+| `paper` | `#FFFFFF` | `#171210` | Page |
+| `field` | `#F6F3F1` | `#201917` | Index, machines, code |
+| `ink` | `#211A17` | `#F1E9E4` | Text and section rules |
+| `mast` | `#94400F` | `#4A1F0A` | Masthead |
+| `accent` | `#B04B11` | `#F0935A` | Actions, links, single-series charts |
+| `agent` | `#BA5618` | `#AE5420` | Agents in the drawing |
+| `warning-mark` | `#DBA800` | `#E8BD2A` | Warning. Gold, so it stays apart from copper |
+| `critical` | `#A80F3C` | `#FF7D98` | Critical, failed. Crimson, for the same reason |
+
+Each state also has its own shape: dot, triangle, diamond, half disc, ring.
 
 ## Typography
 
-- UI: Inter or a system sans-serif stack.
-- Data / IDs: a readable monospace such as JetBrains Mono.
-- Use tabular numerals for metrics.
-- Keep dense tables at 13–14px equivalent, with clear row height and focus states.
+- One family, Archivo, with its width axis: wider for headings, narrower for tables and the drawing.
+- JetBrains Mono for code, queries and identifiers people copy.
+- Tabular numerals wherever numbers are compared.
 
 ## Components
 
-- `HealthBadge`: text + icon + semantic color.
-- `MetricTile`: label, value, delta, sparkline, freshness.
-- `EntityChip`: kind icon, entity name and status.
+- `Status`: shape + word, with color only when something is wrong.
+- `Figure`: label, value and a note, in one ruled row.
+- `EntityLink`: a name. It gains a mark when the resource needs attention.
+- `Section`: a heading on a rule. The only container for data.
 - `TimeRangePicker`: presets and custom range.
 - `TraceWaterfall`: nested spans and durations.
 - `DependencyGraph`: zoom, pan, expand, filter and accessible outline.

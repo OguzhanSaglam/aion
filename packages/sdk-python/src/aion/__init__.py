@@ -5,15 +5,15 @@ import os
 import socket
 import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 
 from opentelemetry import context as otel_context
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExportResult
 from opentelemetry.trace import Span, Status, StatusCode
 
 __all__ = ["Call", "Run", "flush", "init", "run", "use"]
@@ -24,7 +24,20 @@ _ENV_RESOURCE = {
     "k8s.node.name": "K8S_NODE_NAME", "container.id": "CONTAINER_ID",
 }
 _provider: TracerProvider | None = None
+_exporter: _Exporter | None = None
 _CURRENT = otel_context.create_key("aion-run")
+
+
+class _Exporter(OTLPSpanExporter):
+    """Remembers a failed delivery. The batch processor drops the result, so flush() could not tell otherwise."""
+
+    failed = False
+
+    def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        result = super().export(spans)
+        if result is not SpanExportResult.SUCCESS:
+            self.failed = True
+        return result
 
 
 def _where() -> dict[str, str]:
@@ -50,21 +63,32 @@ def init(endpoint: str, token: str, service: str = "agent", resource: Mapping[st
         warnings.warn("The ingest token is sent over plain http. Use https.", stacklevel=2)
     attributes = {"service.name": service, **_where(), **(resource or {})}
     provider = TracerProvider(resource=Resource.create(attributes))
-    exporter = OTLPSpanExporter(endpoint=f"{endpoint.rstrip('/')}/v1/traces", headers={"Authorization": f"Bearer {token}"})
+    exporter = _Exporter(endpoint=f"{endpoint.rstrip('/')}/v1/traces", headers={"Authorization": f"Bearer {token}"})
     # Short delay, so a run shows up while it is still in progress.
     provider.add_span_processor(BatchSpanProcessor(exporter, schedule_delay_millis=2000))
     use(provider)
+    global _exporter
+    _exporter = exporter
 
 
 def use(provider: TracerProvider) -> None:
     """Uses a tracer provider you have already configured."""
-    global _provider
-    _provider = provider
+    global _provider, _exporter
+    _provider, _exporter = provider, None
 
 
 def flush(timeout_seconds: float = 10) -> bool:
-    """Sends what is buffered. Call it before a short-lived process exits abruptly."""
-    return _provider.force_flush(int(timeout_seconds * 1000)) if _provider else True
+    """Sends what is buffered. Call it before a short-lived process exits abruptly.
+
+    Returns False if anything since the last call could not be delivered. The reason is in the "opentelemetry" log.
+    """
+    if _provider is None:
+        return True
+    done = _provider.force_flush(int(timeout_seconds * 1000))
+    if _exporter is None:
+        return done
+    lost, _exporter.failed = _exporter.failed, False
+    return done and not lost
 
 
 def _tracer() -> trace.Tracer:

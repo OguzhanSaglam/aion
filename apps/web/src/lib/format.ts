@@ -56,3 +56,7 @@ export const INCIDENT_STATE: Record<IncidentState, string> = { open: 'Open', ack
 export const REL: Record<string, string> = { RUNS_AS: 'runs on', SCHEDULED_ON: 'scheduled on', CONTAINS: 'contains', CALLS: 'calls', SERVED_BY: 'served by', USES_DEVICE: 'uses', CONNECTS_TO: 'connects to', DEPENDS_ON: 'depends on', DELEGATES_TO: 'delegates to', DEPLOYED_AS: 'runs as', MOUNTS: 'mounts', OBSERVED_BY: 'observed by', AFFECTED_BY: 'affected by' };
 /** "qwen-prod.serving.svc.cluster.local:8000" reads as "qwen-prod"; the full address stays in the title. */
 export const shortName = (kind: EntityKind, name: string) => (['model_endpoint', 'database', 'cache', 'mcp_server', 'message_broker'].includes(kind) && /\.svc(\.|:|$)|\.svc\.[\w.]+(:\d+)?$/.test(name) ? name.split('.')[0]! : name);
+
+const SOURCE: Record<string, string> = { kubernetes: 'Kubernetes', linux: 'Linux hosts', 'nvidia-dcgm': 'NVIDIA GPUs', opentelemetry: 'OpenTelemetry', prometheus: 'Prometheus' };
+/** A collector id such as kubernetes:prod-eu, for people. */
+export const sourceName = (id: string) => { const [type, name] = id.split(':') as [string, string?]; return `${SOURCE[type] ?? type}${name ? `, ${name}` : ''}`; };

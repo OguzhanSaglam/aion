@@ -28,6 +28,8 @@ To delete an organization, delete its row in `tenants`. The audit log refuses th
 Admins invite people under **Settings, Members** and pass the link on; AION sends no email. A forgotten password is reset on the server:
 
 ```sh
+# An admin can also send a reset link from Settings, Members. This command is for the last admin,
+# and for accounts that belong to several organizations.
 docker compose exec api node apps/api/src/admin.ts reset-password --subject 'local|person@example.com'
 ```
 

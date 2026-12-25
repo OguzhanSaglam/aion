@@ -51,3 +51,27 @@ def test_needs_init():
     aion.use(None)
     with pytest.raises(RuntimeError, match="aion.init"), aion.run(agent="a"):
         pass
+
+
+def test_flush_reports_what_could_not_be_delivered():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    answers = [401, 200]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            self.send_response(answers.pop(0))
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    aion.init(endpoint=f"http://127.0.0.1:{server.server_port}", token="t")
+    for expected in (False, True):
+        aion._tracer().start_span("x").end()
+        assert aion.flush() is expected
+    server.shutdown()

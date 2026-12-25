@@ -21,6 +21,9 @@ export function useWidth<T extends HTMLElement>() {
 export const SERIES_COLORS = ['var(--phase-model)', 'var(--phase-queue_wait)', 'var(--phase-tool)'];
 const nice = (max: number) => { if (max <= 0) return 1; const p = 10 ** Math.floor(Math.log10(max)); return [1, 1.5, 2, 3, 4, 5, 7.5, 10].map((m) => m * p).find((v) => v >= max * 1.02)!; };
 
+/** Counts have no halves, so the middle of the axis has to be a whole number too. */
+const evenTop = (max: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, max)))); return Math.max(4, [2, 4, 6, 8, 10, 20].map((m) => m * p).find((v) => v >= max)!); };
+
 export interface Line { name: string; points: MetricPoint[]; color?: string }
 interface PlotProps { lines: Line[]; unit: string; from: number; to: number; height?: number; label: string; max?: number | undefined; band?: { from: number; to: number; label: string } | undefined; threshold?: { value: number; label: string } | undefined; bars?: boolean }
 
@@ -34,7 +37,7 @@ export function Plot({ lines, unit, from, to, height = 150, label, max, band, th
   const h = height - pad.t - pad.b;
   const values = lines.flatMap((l) => l.points.map((p) => p.v)).filter((v): v is number => v !== null);
   const bytes = unit === 'bytes';
-  const top = max ?? (bytes ? nice(Math.max(...values, 1) / 2 ** 30) * 2 ** 30 : unit === 'count' ? Math.max(4, nice(Math.max(...values, 0))) : nice(Math.max(...values, threshold?.value ?? 0, 0)));
+  const top = max ?? (bytes ? nice(Math.max(...values, 1) / 2 ** 30) * 2 ** 30 : unit === 'count' ? evenTop(Math.max(...values, 0)) : nice(Math.max(...values, threshold?.value ?? 0, 0)));
   const x = (t: number) => pad.l + ((t - from) / Math.max(1, to - from)) * w;
   const y = (v: number) => pad.t + h - (Math.min(v, top) / top) * h;
   const times = useMemo(() => [...new Set(lines.flatMap((l) => l.points.map((p) => p.t)))].sort((a, b) => a - b), [lines]);

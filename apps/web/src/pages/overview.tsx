@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { last, Plot } from '../components/chart.tsx';
 import { Strata } from '../components/strata.tsx';
 import { Figure, IncidentStateMark, Load, Notice, PageHead, Section, SeverityMark, Status, Time } from '../components/ui.tsx';
-import { duration, num, plural, when } from '../lib/format.ts';
+import { duration, num, plural, sourceName, when } from '../lib/format.ts';
 import { useApi, useKeep, useScope } from '../lib/scope.tsx';
 import type { Overview as Data, Topology } from '../lib/types.ts';
 
@@ -43,7 +43,7 @@ function Body({ d, topo, onOpen }: { d: Data; topo: ReturnType<typeof useApi<Top
   return (
     <div className="page">
       <PageHead title={h.title} actions={lead && <Link className="btn primary" to={keep(`/incidents/${lead.id}`)}>Open incident</Link>}><p>{h.body}</p></PageHead>
-      {bad.length > 0 && <Notice tone="warn">{bad.map((a) => a.id).join(', ')} {bad.length === 1 ? 'is' : 'are'} not collecting. Infrastructure state may be out of date. <Link to={keep('/integrations')}>View integrations</Link></Notice>}
+      {bad.length > 0 && <Notice tone="warn">{bad.map((a) => sourceName(a.id)).join('; ')} {bad.length === 1 ? 'is' : 'are'} not collecting. Infrastructure state may be out of date. <Link to={keep('/integrations')}>View integrations</Link></Notice>}
       <div className="figures">
         <Figure to={keep('/runs?status=active')} label="Active runs" value={num(d.runs.active)} note={`${num(d.runs.total)} in range`} />
         <Figure to={keep('/runs?status=failed')} label="Failed runs" value={num(d.runs.failed)} bad={d.runs.failed > 0} note={d.runs.total ? `${((100 * d.runs.failed) / d.runs.total).toFixed(1)}% of runs` : 'No runs'} />
@@ -70,7 +70,7 @@ function Body({ d, topo, onOpen }: { d: Data; topo: ReturnType<typeof useApi<Top
         <Section className="c4" title="Sources" aside={<Link to={keep('/integrations')}>Integrations</Link>}>
           <ul className="lines">
             <li className="row between"><span>Agent telemetry</span>{d.ingestion.signals.length ? <span className="muted">Received <Time at={d.ingestion.signals.map((s) => s.last_at).sort().at(-1)} /></span> : <span className="faint">Nothing in the last hour</span>}</li>
-            {d.adapters.map((a) => <li key={a.id} className="row between"><span className="truncate cap">{a.id.replace(':', ', ')}</span>{!a.enabled ? <Status tone="none">Paused</Status> : a.last_error ? <Status tone="crit" title={a.last_error}>Failing</Status> : a.last_success_at ? <span className="muted">Collected <Time at={a.last_success_at} /></span> : <Status tone="none">Waiting</Status>}</li>)}
+            {d.adapters.map((a) => <li key={a.id} className="row between"><span className="truncate">{sourceName(a.id)}</span>{!a.enabled ? <Status tone="none">Paused</Status> : a.last_error ? <Status tone="crit" title={a.last_error}>Failing</Status> : a.last_success_at ? <span className="muted">Collected <Time at={a.last_success_at} /></span> : <Status tone="none">Waiting</Status>}</li>)}
           </ul>
         </Section>
       </div>

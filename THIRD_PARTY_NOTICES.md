@@ -9,7 +9,7 @@ Direct runtime dependencies, installed from npm:
 | protobufjs | BSD-3-Clause |
 | @electric-sql/pglite | Apache-2.0 |
 | lucide-react | ISC |
-| Inter and JetBrains Mono, through @fontsource-variable | OFL-1.1 |
+| Archivo and JetBrains Mono, through @fontsource-variable | OFL-1.1 |
 
 Included in this repository: OpenTelemetry protocol definitions in `adapters/opentelemetry/proto`, Apache-2.0, © OpenTelemetry Authors.
 
